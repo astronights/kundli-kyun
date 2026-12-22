@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { kootaValues, KOOTA_NAMES, KOOTA_SOURCE, verdict } from '../content/en.ts';
+import { kootaValues, KOOTA_NAMES, KOOTA_SOURCE, vashyaNote, verdict } from '../content/en.ts';
 import { SAMPLE, type Person } from '../content/sample.ts';
 import { at, type KootaResult } from '../engine/index.ts';
 import { deleteCouple, loadCouple, saveCouple, takeDraft, type Couple } from '../form/storage.ts';
 import { fileName, printable } from '../report/names.ts';
-import { points, rangeText, readCouple, type Dosha as DoshaResult, type Pair, type Unknown } from '../report/reading.ts';
+import { points, rangeText, rolesText, readCouple, type Dosha as DoshaResult, type Pair, type Unknown } from '../report/reading.ts';
 import type { Comparison } from '../rules/couple.ts';
 import { text } from '../rules/texts.ts';
 import type { RulesResponse, Texts } from '../rules/types.ts';
@@ -85,10 +85,12 @@ function Results({ people, data, actions, note }: View & { data: RulesResponse }
 interface KootaRow { id: KootaResult['id']; max: number; points: number; values?: [string, string] }
 export function Score({ names, kootas, total, texts, note, unknown }: { names: Pair<string>; kootas: KootaRow[]; total: number; texts: Texts; note?: string; unknown: Unknown | null }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const disputed = vashyaNote(kootas, kootas.find((k) => k.id === 'vashya')?.values ?? [], total);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
     <section className="score band">
       <h1 className="couple" ref={heading} tabIndex={-1}><span>{names[0]}</span><Knot /><span className="visually-hidden"> and </span><span>{names[1]}</span></h1>
+      {rolesText(names) && <p className="sample">{rolesText(names)}</p>}
       {note && <p className="sample">{note}</p>}
       <div className="score-grid">
         <div>
@@ -107,6 +109,7 @@ export function Score({ names, kootas, total, texts, note, unknown }: { names: P
                 <div className="koota"><h2>{KOOTA_NAMES[k.id]}<small>{text(texts, `koota.${k.id}.title`)}</small></h2><b>{points(k.points)}<span> of {k.max}</span></b></div>
                 <p>{text(texts, `koota.${k.id}.about`)}</p>
                 {k.values && <p className="values">{k.values[0] === k.values[1] ? `Both: ${k.values[0]}` : `${names[0]}: ${k.values[0]} · ${names[1]}: ${k.values[1]}`}</p>}
+                {k.id === 'vashya' && disputed && <p>{disputed}</p>}
               </li>
           ))}
         </ol>
@@ -143,7 +146,7 @@ function Differences({ names, comparisons }: { names: Pair<string>; comparisons:
         <div key={c.theme.id} className="difference">
           <div>
             <h3>{c.theme.name}</h3>
-            {names.map((name, i) => (
+            {c.kind !== 'unclear' && names.map((name, i) => (
               <div key={i} className={`duo person-${i}`}><span>{name}</span><div className="meter" role="img" aria-label={`Stronger than ${at(c.percentiles, i)}% of charts`}><i style={{ width: `${at(c.percentiles, i)}%` }} /></div></div>
             ))}
           </div>

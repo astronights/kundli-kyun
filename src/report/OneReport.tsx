@@ -41,7 +41,7 @@ function OneReport({ reading, full }: { reading: PersonReading; full: boolean })
             <Section title="Periods of life (Vimshottari dasha)" first={<Text style={{ marginBottom: 6 }}>{dashaText(chart, now, texts)}</Text>}>
               {chart.dashas.map((d) => (
                 <View key={d.start} style={[s.row, { borderTopWidth: 0.5, borderTopColor: LINE, paddingVertical: 1.5 }]} wrap={false}>
-                  <Text style={[s.bold, { width: '25%' }]}>{PLANET_NAMES[d.planet]}</Text><Text>{day(Math.max(d.start, birth))} to {day(d.end)}{now >= d.start && now < d.end ? '  (now)' : ''}</Text>
+                  <Text style={[s.bold, { width: '25%' }]}>{PLANET_NAMES[d.planet]}</Text><Text>{day(Math.max(d.start, birth), reading.person.timeZone)} to {day(d.end, reading.person.timeZone)}{now >= d.start && now < d.end ? '  (now)' : ''}</Text>
                 </View>
               ))}
             </Section>

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Person } from '../content/sample.ts';
 import { EMPTY, check, latestAdultBirth, today, type Details, type Errors } from '../form/details.ts';
 import { ME } from '../form/storage.ts';
@@ -20,12 +20,24 @@ export function DetailsForm({ title, button, roles, adults, initial, onDone, onD
   const places = failed ? null : loaded;
   const element = useRef<HTMLFormElement>(null);
 
+  // Pressed before the list of places arrived: carry on once it has, and the fields have looked up what was typed.
+  const [waiting, setWaiting] = useState<false | 'list' | 'fields'>(false);
+  useEffect(() => {
+    // The fields look themselves up in this same pass, so what they found is there by the next one.
+    if (waiting === 'list' && loaded !== null) setWaiting('fields');
+    if (waiting === 'fields') { setWaiting(false); element.current?.requestSubmit(); }
+  }, [waiting, loaded]);
+
   const change = (i: number, edit: Partial<Details>) => {
     setForm((f) => f.map((d, n) => (n === i ? { ...d, ...edit } : d)));
     setErrors((e) => e.map((x, n) => (n === i ? Object.fromEntries(Object.entries(x).filter(([k]) => !(k in edit) && !('timeUnknown' in edit && k === 'time') && !('place' in edit && (k === 'latitude' || k === 'longitude')))) : x)));
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (loaded === null && form.some((d) => !d.listed && d.place.trim() !== '' && (d.latitude + d.longitude).trim() === '')) {
+      (document.activeElement as HTMLElement | null)?.blur(); // A field being typed in does not look itself up.
+      return setWaiting('list');
+    }
     const checked = form.map((d, i) => check(d, roles.length > 1 ? roles[i]! : ME, undefined, adults));
     const people = checked.flatMap((r) => ('person' in r ? [r.person] : []));
     if (people.length === form.length) return onDone([...form], people);
@@ -42,7 +54,7 @@ export function DetailsForm({ title, button, roles, adults, initial, onDone, onD
       <div className={roles.length > 1 ? 'panels' : 'panels one'}>
         {roles.map((role, i) => <PersonFields key={role} role={role} latest={adults ? latestAdultBirth(today()) : today()} details={form[i]!} errors={errors[i]!} places={places} failed={failed} onChange={(edit) => change(i, edit)} />)}
       </div>
-      <p className="form-status" role="alert">{count > 0 && (count === 1 ? 'One thing needs fixing above.' : `${count} things need fixing above.`)}</p>
+      <p className="form-status" role="alert">{waiting ? 'Looking up the birth place…' : count > 0 && (count === 1 ? 'One thing needs fixing above.' : `${count} things need fixing above.`)}</p>
       <div className="actions">
         <button className="button gold">{button}</button>
         {onDelete && <button type="button" className="button plain" onClick={onDelete}>Delete saved details</button>}

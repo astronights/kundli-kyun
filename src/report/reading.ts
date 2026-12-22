@@ -60,6 +60,7 @@ function forChild(data: RulesResponse): RulesResponse {
   return {
     ...data,
     themes: data.themes.filter((t) => ![t.name, t.high, t.mid, t.low].some((x) => MARRIAGE.test(x))),
+    rules: data.rules.filter((r) => !MARRIAGE.test(JSON.stringify(r.because))),
     texts: Object.fromEntries(Object.entries(data.texts).map(([k, v]) => [k, k.startsWith('dasha.') && MARRIAGE.test(v) ? trim(v) : v])),
   };
 }
@@ -102,7 +103,7 @@ function doshas(names: Pair<string>, charts: Pair<Chart>, match: Ashtakoot): Dos
 
 export const points = (n: number): string => String(n % 1 ? n.toFixed(1) : n);
 export const signed = (n: number): string => (n > 0 ? `+${n}` : `−${-n}`);
-export const LEVELS: Record<Level, string> = { low: 'Light', mid: 'Moderate', high: 'Strong' };
+export const LEVELS: Record<Level, string> = { none: 'Nothing noted', low: 'Light', mid: 'Mixed or mild', high: 'Strong' };
 export const DIGNITIES = { exalted: 'exalted', debilitated: 'debilitated', 'own-sign': 'own sign' };
 /** A rule counts as sourced only when we have opened a text and found it there. */
 export function ruleStatus({ status, source, reviewedBy }: Pick<Rule, 'status' | 'source' | 'reviewedBy'>): string {
@@ -112,6 +113,8 @@ export function ruleStatus({ status, source, reviewedBy }: Pick<Rule, 'status' |
 }
 export const degrees = (longitude: number): string => { const d = longitude % 30; return `${Math.floor(d)}° ${String(Math.floor((d % 1) * 60)).padStart(2, '0')}'`; };
 
+/** Null when the names already say it. */
+export const rolesText = ([bride, groom]: Pair<string>): string | null => (bride === 'Bride' || groom === 'Groom' ? null : `Bride: ${bride} · Groom: ${groom}`);
 export const rangeText = (u: Unknown): string => (u.low === u.high
   ? 'The score is the same whatever the birth time.'
   : `This score is for noon. Depending on the birth time, it falls between ${points(u.low)} and ${points(u.high)}.`);
@@ -119,7 +122,8 @@ export const chartText = (c: Chart): string =>
   `${c.ascendant === null ? 'Ascendant not known' : `${at(SIGNS, c.firstSign)} ascendant`}, Moon in ${at(SIGNS, c.sign.Mo)}, born under ${at(NAKSHATRAS, c.nakshatra)}, quarter ${c.pada}.`;
 export const moonHousesText = (name: string): string => `${name}’s birth time is not known, so houses are counted from the Moon. In the reasons below, “ascendant” means the Moon sign.`;
 
-export const day = (t: number): string => new Date(t).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' });
+/** In the birthplace's time zone, so the first period starts on the birth date wherever it is read. */
+export const day = (t: number, timeZone: string): string => new Date(t).toLocaleDateString('en', { timeZone, day: 'numeric', month: 'short', year: 'numeric' });
 const month = (t: number) => new Date(t).toLocaleDateString('en', { month: 'short', year: 'numeric' });
 /** The current period and what follows. */
 export function dashaText(chart: Chart, now: number, texts: Texts): string {

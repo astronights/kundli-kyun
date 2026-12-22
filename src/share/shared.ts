@@ -9,8 +9,9 @@ import { KOOTA_IDS } from '../rules/texts.ts';
 /**
  * What a private link holds. It says how two people compare and nothing about either chart.
  *
- * Keep it this small. Measured on 12,000 random births, with the partner's birth fully known, one in
- * about 2,000 other births gives the same link. Adding all nine themes makes that one in 50,000, and
+ * Keep it this small. Measured on 8,000 random births, with the partner's birth fully known, one in
+ * about 1,500 other births gives the same link. With an earlier set of rules:
+ * adding all nine themes makes that one in 50,000, and
  * each person's own levels one in 150,000, enough to work out a birthday from someone's age.
  */
 export interface SharedCouple {
@@ -29,7 +30,7 @@ export interface SharedCouple {
 }
 
 /**
- * One person's highlights. Measured on 20,000 random births, about one in 750 gives the same link.
+ * One person's highlights. Measured on 8,000 random births, about one in 200 gives the same link.
  * The birth star or ascendant would make it several times narrower, so both stay out, and the themes
  * are not in order of strength.
  */

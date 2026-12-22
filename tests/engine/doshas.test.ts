@@ -11,8 +11,9 @@ function chart(mars: number, moved: Partial<Record<Planet, number>> = {}, more: 
 const level = (c: Chart) => mangalDosha(c).level;
 
 describe('Mangal dosha, Brihat Parashara Hora Shastra 80.47-49', () => {
-  it('counts only the 4th, 7th, 8th and 12th from the ascendant', () => {
-    expect(Array.from({ length: 12 }, (_, i) => i + 1).filter((h) => level(chart(h)) === 'present')).toEqual([4, 7, 8, 12]);
+  it('counts the 4th, 7th, 8th and 12th from the text, and the 1st and 2nd from common practice', () => {
+    expect(Array.from({ length: 12 }, (_, i) => i + 1).filter((h) => level(chart(h)) === 'present')).toEqual([1, 2, 4, 7, 8, 12]);
+    expect([1, 2, 4, 7, 8, 12].map((h) => mangalDosha(chart(h)).inText)).toEqual([false, false, true, true, true, true]);
   });
 
   it('is cancelled by a benefic with Mars or aspecting it', () => {
@@ -29,12 +30,12 @@ describe('Mangal dosha, Brihat Parashara Hora Shastra 80.47-49', () => {
     expect(level(chart(7, { Me: 1, Mo: 1 }, { waningMoon: true }))).toBe('present');
   });
 
-  it('lists what only the wider tradition counts, without changing the level', () => {
-    const second = mangalDosha(chart(2));
-    expect(second.level).toBe('none');
-    // Moon and Venus are in the 3rd, so Mars is 12th from both.
-    expect(second.wider).toEqual([{ reference: 'ascendant', house: 2 }, { reference: 'moon', house: 12 }, { reference: 'venus', house: 12 }]);
-    expect(mangalText(second).facts.at(-1)).toBe('Some families also count Mars 2nd from the ascendant, 12th from the Moon and 12th from Venus.');
+  it('lists what counts from the Moon and Venus, without changing the level', () => {
+    const third = mangalDosha(chart(3));
+    expect(third.level).toBe('none');
+    // Moon and Venus are in the 4th, so Mars is 12th from both.
+    expect(third.wider).toEqual([{ reference: 'moon', house: 12 }, { reference: 'venus', house: 12 }]);
+    expect(mangalText(third).facts.at(-1)).toBe('Some families also count Mars 12th from the Moon and 12th from Venus.');
     expect(mangalDosha(chart(7)).wider.map((w) => w.reference)).toEqual(['moon', 'venus']);
   });
 

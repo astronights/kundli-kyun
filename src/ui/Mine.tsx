@@ -52,7 +52,7 @@ function Results({ one: { person }, data, actions }: { one: One; data: RulesResp
           <div><dt>Ascendant</dt><dd>{chart.ascendant === null ? 'Needs a birth time' : at(SIGNS, chart.firstSign)}</dd></div>
           <div><dt>Moon sign</dt><dd>{at(SIGNS, chart.sign.Mo)}</dd></div>
           <div><dt>Birth star</dt><dd>{at(NAKSHATRAS, chart.nakshatra)}<small>quarter {chart.pada}</small></dd></div>
-          {running && <div><dt>Current period</dt><dd>{PLANET_NAMES[running.maha.planet]}<small>until {day(running.maha.end)}</small></dd></div>}
+          {running && <div><dt>Current period</dt><dd>{PLANET_NAMES[running.maha.planet]}<small>until {day(running.maha.end, person.timeZone)}</small></dd></div>}
         </dl>
         {reading.unknown && <p className="unknown"><strong>The birth time is not known.</strong> {reading.unknown} Positions are for noon.</p>}
       </Hero>
@@ -111,7 +111,7 @@ function Strongest({ title, themes }: { title: string; themes: { id: string; nam
 }
 
 /** Every main period from birth, each opening to its sub-periods. */
-function Periods({ reading: { chart, now } }: { reading: PersonReading }) {
+function Periods({ reading: { chart, now, person: { timeZone } } }: { reading: PersonReading }) {
   const birth = chart.utc.getTime();
   const current = (p: { start: number; end: number }) => (now >= p.start && now < p.end ? <em>Now</em> : null);
   return (
@@ -119,8 +119,8 @@ function Periods({ reading: { chart, now } }: { reading: PersonReading }) {
       <h3>From birth</h3>
       {chart.dashas.map((d) => (
         <details key={d.start}>
-          <summary><b>{PLANET_NAMES[d.planet]}</b> <span>{day(Math.max(d.start, birth))} to {day(d.end)}</span>{current(d)}</summary>
-          <ul>{d.antardashas.filter((a) => a.end > birth).map((a) => <li key={a.start}><b>{PLANET_NAMES[a.planet]}</b> <span>{day(Math.max(a.start, birth))} to {day(a.end)}</span>{current(a)}</li>)}</ul>
+          <summary><b>{PLANET_NAMES[d.planet]}</b> <span>{day(Math.max(d.start, birth), timeZone)} to {day(d.end, timeZone)}</span>{current(d)}</summary>
+          <ul>{d.antardashas.filter((a) => a.end > birth).map((a) => <li key={a.start}><b>{PLANET_NAMES[a.planet]}</b> <span>{day(Math.max(a.start, birth), timeZone)} to {day(a.end, timeZone)}</span>{current(a)}</li>)}</ul>
         </details>
       ))}
     </div>

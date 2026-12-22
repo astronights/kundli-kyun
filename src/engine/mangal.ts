@@ -1,12 +1,12 @@
 import { aspectsPlanet, conjunct, type Chart } from './chart.ts';
 import { countSigns, type Planet } from './zodiac.ts';
 
-/** Brihat Parashara Hora Shastra 80.47: Mars in one of these from the ascendant. */
-const MANGAL_HOUSES = [4, 7, 8, 12];
-/** Many families also count these, and count from the Moon and Venus too. No text has been found for this wider list. */
-const WIDER_HOUSES = [1, 2, ...MANGAL_HOUSES];
+/** Brihat Parashara Hora Shastra 80.47 lists these from the ascendant. */
+const IN_THE_TEXT = [4, 7, 8, 12];
+/** Most families and calculators count the 1st and 2nd as well, so we do too. No text has been found for them. */
+const MANGAL_HOUSES = [1, 2, ...IN_THE_TEXT];
 
-export type MangalReference = 'ascendant' | 'moon' | 'venus';
+export type MangalReference = 'moon' | 'venus';
 /** A benefic sitting with Mars or aspecting it, which cancels the dosha in the same verse. */
 export interface MangalException { planet: Planet; how: 'conjunct' | 'aspect' }
 
@@ -15,8 +15,10 @@ export interface Mangal {
   level: 'none' | 'cancelled' | 'present' | 'unknown';
   /** The house of Mars from the ascendant, when it is one that counts. */
   house: number | null;
+  /** False for the 1st and 2nd, which are common practice. */
+  inText: boolean;
   exceptions: MangalException[];
-  /** Placements only the wider tradition counts. They do not change the level. */
+  /** Counted from the Moon or Venus, as some families do. They do not change the level. */
   wider: { reference: MangalReference; house: number }[];
 }
 
@@ -33,10 +35,9 @@ export function mangalDosha(c: Chart): Mangal {
     conjunct(c, planet, 'Ma') ? [{ planet, how: 'conjunct' }] : aspectsPlanet(c, planet, 'Ma') ? [{ planet, how: 'aspect' }] : []);
 
   const references: [MangalReference, number][] = [['moon', c.sign.Mo], ['venus', c.sign.Ve]];
-  if (timeKnown) references.unshift(['ascendant', c.firstSign]);
   const wider = references
     .map(([reference, sign]) => ({ reference, house: countSigns(sign, c.sign.Ma) }))
-    .filter((w) => WIDER_HOUSES.includes(w.house) && !(w.reference === 'ascendant' && house !== null));
+    .filter((w) => MANGAL_HOUSES.includes(w.house));
 
-  return { level: !timeKnown ? 'unknown' : house === null ? 'none' : exceptions.length > 0 ? 'cancelled' : 'present', house, exceptions, wider };
+  return { level: !timeKnown ? 'unknown' : house === null ? 'none' : exceptions.length > 0 ? 'cancelled' : 'present', house, inText: house !== null && IN_THE_TEXT.includes(house), exceptions, wider };
 }

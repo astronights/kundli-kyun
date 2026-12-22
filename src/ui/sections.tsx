@@ -41,14 +41,14 @@ export function Themes({ title, names, themes, charts }: { title: string; names:
   return (
     <section className="band pale" aria-labelledby="themes">
       <h2 id="themes">{title}</h2>
-      <p className="lead">Bars show how strong a theme is next to 6,000 random birth charts.</p>
+      <p className="lead">Bars compare each chart with 6,000 random ones. A tradition’s view of a chart is not a fact about a person.</p>
       {names.length > 1 && <Segmented label="Person" options={names.map((n, i) => [String(i), n] as const)} value={who} onChange={setWho} />}
       {at(charts, index).housesFrom === 'moon' && <p className="aside">{moonHousesText(at(names, index))}</p>}
       <div className="columns three themes">
         {at(themes, index).map((t) => (
           <div key={t.theme.id}>
             <h3>{t.theme.name}<span>{LEVELS[t.level]}</span></h3>
-            <div className="meter" role="img" aria-label={`Stronger than ${t.percentile}% of charts`}><i style={{ width: `${t.percentile}%` }} /></div>
+            {t.level !== 'none' && <div className="meter" role="img" aria-label={`Stronger than ${t.percentile}% of charts`}><i style={{ width: `${t.percentile}%` }} /></div>}
             <p>{t.text}</p>
             <Why about={t.theme.name}>
               {t.hits.length === 0 && <p>None of the {t.rulesChecked} rules for this theme are true of this chart.</p>}

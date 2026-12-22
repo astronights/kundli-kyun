@@ -50,7 +50,7 @@ export function ThemeBlock({ t }: { t: ThemeResult }) {
   return (
     <View style={s.line} wrap={false}>
       <View style={s.between}><Text style={s.h3}>{t.theme.name}</Text><Text style={[s.bold, { color: RANI }]}>{LEVELS[t.level]}</Text></View>
-      <Meter value={t.percentile} />
+      {t.level !== 'none' && <Meter value={t.percentile} />}
       <Text>{t.text}</Text>
       {t.hits.length === 0 && <Text style={s.dim}>None of the {t.rulesChecked} rules for this theme are true of this chart.</Text>}
       {t.hits.map((h) => (

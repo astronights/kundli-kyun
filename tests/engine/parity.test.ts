@@ -52,7 +52,6 @@ function oldMatch(m: any) {
 const newMatch = (m: Ashtakoot) => ({
   points: m.kootas.map((k) => [k.max, k.points]), total: m.total, bhakoot: m.bhakootDosha?.axis ?? null, nadi: m.nadiDosha?.nadi ?? null,
 });
-/** The prototype's placements are ours and the wider tradition's together. */
 const oldMangal = (m: any) => m.from.map((f: any) => [f.n.toLowerCase(), f.h]);
 const newMangal = (m: Mangal) => [...(m.house === null ? [] : [['ascendant', m.house]]), ...m.wider.map((f) => [f.reference, f.house])];
 
