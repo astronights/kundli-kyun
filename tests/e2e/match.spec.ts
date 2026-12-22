@@ -45,7 +45,7 @@ test('details are remembered, can be edited, and can be deleted', async ({ page 
   await expect(score(page)).toBeVisible();
 
   await page.getByRole('button', { name: 'Edit details' }).click();
-  await expect(person(page, 'Bride').getByLabel('Birth place')).toHaveValue('Jaipur');
+  await expect(person(page, 'Bride').getByLabel('Birth place')).toHaveValue('Jaipur, Rajasthan, India');
   await page.goBack();
   await expect(score(page)).toBeVisible();
 
@@ -102,13 +102,58 @@ test('an unlisted city', async ({ page }) => {
 test('the button works straight after typing an unlisted city', async ({ page }) => {
   await page.goto('/match');
   await fill(page, 'Bride', BRIDE);
-  // "Del" could still become Delhi, so the extra fields only appear once the person leaves the field.
-  for (const place of ['Alwar', 'Del']) {
+  for (const place of ['Somewhere', 'Bilaspur']) {
     await fill(page, 'Groom', { ...GROOM, place });
+    if (place === 'Bilaspur') await page.keyboard.press('Escape'); // Its suggestions cover the button on a phone.
     await submit(page);
-    await expect(person(page, 'Groom').getByLabel('Latitude')).toBeFocused();
-    await expect(page.getByText('2 things need fixing above.')).toBeVisible();
+    await expect(person(page, 'Groom').getByLabel('Birth place')).toBeFocused();
+    await expect(page.getByText('One thing needs fixing above.')).toBeVisible();
+    await expect(person(page, 'Groom').getByLabel('Latitude')).toBeVisible();
   }
+});
+
+test('choosing between places with the same name', async ({ page }) => {
+  await page.goto('/match');
+  const place = person(page, 'Bride').getByLabel('Birth place');
+  await place.pressSequentially('bilaspur');
+  await expect(page.getByRole('option').first()).toContainText('Chhattisgarh');
+  await noSidewaysScroll(page);
+  await page.getByRole('option', { name: 'Himachal Pradesh' }).click();
+  await expect(place).toHaveValue('Bilaspur, Himachal Pradesh, India');
+  await expect(person(page, 'Bride').getByLabel('Latitude')).toHaveCount(0);
+
+  // With the keyboard alone.
+  await place.fill('bilaspur');
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await place.press('ArrowDown');
+  await place.press('Enter');
+  await expect(place).toHaveValue('Bilaspur, Chhattisgarh, India');
+  await expect(page.getByRole('option')).toHaveCount(0);
+});
+
+test('a place typed before the list arrives', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route('**/places-*.txt', async (route) => { await held; await route.continue(); });
+  await page.goto('/match');
+  await fill(page, 'Bride', BRIDE);
+  await person(page, 'Groom').getByLabel('Name', { exact: true }).focus();
+  release();
+  await expect(person(page, 'Bride').getByLabel('Birth place')).toHaveValue('Jaipur, Rajasthan, India');
+});
+
+test('a position can be typed if the list cannot be loaded', async ({ page }) => {
+  await page.route('**/places-*.txt', (route) => route.abort());
+  await page.goto('/match');
+  await fill(page, 'Bride', { place: 'Jaipur' });
+  await expect(page.getByText('The list of places could not be loaded.')).toBeVisible();
+  for (const [role, d, at] of [['Bride', BRIDE, ['26.91', '75.79']], ['Groom', GROOM, ['18.52', '73.86']]] as const) {
+    await fill(page, role, d);
+    await person(page, role).getByLabel('Latitude').fill(at[0]);
+    await person(page, role).getByLabel('Longitude').fill(at[1]);
+  }
+  await submit(page);
+  await expect(score(page)).toHaveAccessibleName(/^24\.5 out of 36/);
 });
 
 test.describe('form errors', () => {
@@ -121,7 +166,8 @@ test.describe('form errors', () => {
     ['no time', { ...BRIDE, time: '' }, 'Birth time', 'Add the birth time, or tick'],
     ['no place', { ...BRIDE, place: '' }, 'Birth place', 'Add the birth place.'],
     ['a latitude that is not a number', { ...BRIDE, place: 'Xyz', latitude: 'north', longitude: '20' }, 'Latitude', 'Enter the latitude as a number'],
-    ['a latitude beyond 66°', { ...BRIDE, place: 'Tromsø', latitude: '69.6', longitude: '18.9' }, 'Latitude', 'Places beyond 66° north or south are not supported.'],
+    ['a listed place beyond 66°', { ...BRIDE, place: 'Tromsø' }, 'Birth place', 'Places beyond 66° north or south are not supported.'],
+    ['a typed latitude beyond 66°', { ...BRIDE, place: 'Xyz', latitude: '69.6', longitude: '18.9' }, 'Latitude', 'Places beyond 66° north or south are not supported.'],
     ['a longitude out of range', { ...BRIDE, place: 'Xyz', latitude: '20', longitude: '200' }, 'Longitude', 'Enter the longitude as a number'],
   ];
   for (const [name, bride, label, message] of cases) {

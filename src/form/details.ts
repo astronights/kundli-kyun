@@ -1,17 +1,17 @@
-import { findCity } from '../content/cities.ts';
 import type { Person } from '../content/sample.ts';
 import { MAX_LATITUDE } from '../engine/index.ts';
 
 /** Exactly what was typed, so the form can be filled in again. */
 export interface Details {
   name: string; date: string; time: string; timeUnknown: boolean; place: string;
-  /** Only used when the place is not in the list. */
+  /** True once the place was chosen from the list, which also fills in the three below. Otherwise they are typed. */
+  listed: boolean;
   latitude: string; longitude: string; timeZone: string;
 }
 export type Field = keyof Details;
 export type Errors = Partial<Record<Field, string>>;
 
-export const EMPTY: Details = { name: '', date: '', time: '', timeUnknown: false, place: '', latitude: '', longitude: '', timeZone: 'Asia/Kolkata' };
+export const EMPTY: Details = { name: '', date: '', time: '', timeUnknown: false, place: '', listed: false, latitude: '', longitude: '', timeZone: 'Asia/Kolkata' };
 export const EARLIEST = '1900-01-01';
 const ADULT = 18;
 
@@ -37,20 +37,21 @@ export function check(d: Details, fallbackName: string, on = today()): { person:
 
   if (!d.timeUnknown && !/^([01]\d|2[0-3]):[0-5]\d/.test(d.time)) errors.time = 'Add the birth time, or tick “Birth time not known”.';
 
-  const city = findCity(d.place);
-  const latitude = city?.latitude ?? coordinate(d.latitude, 90);
-  const longitude = city?.longitude ?? coordinate(d.longitude, 180);
+  const latitude = coordinate(d.latitude, 90);
+  const longitude = coordinate(d.longitude, 180);
   if (!d.place.trim()) errors.place = 'Add the birth place.';
-  else if (!city) {
+  else if (!d.listed && !d.latitude.trim() && !d.longitude.trim()) errors.place = 'Choose a place from the list, or enter its position below.';
+  else {
     if (latitude === null) errors.latitude = 'Enter the latitude as a number, such as 26.91. Use a minus sign for south.';
-    else if (Math.abs(latitude) > MAX_LATITUDE) errors.latitude = `Places beyond ${MAX_LATITUDE}° north or south are not supported. Houses cannot be worked out reliably there.`;
+    // The latitude box is hidden for a listed place, so the message goes on the place instead.
+    else if (Math.abs(latitude) > MAX_LATITUDE) errors[d.listed ? 'place' : 'latitude'] = `Places beyond ${MAX_LATITUDE}° north or south are not supported. Houses cannot be worked out reliably there.`;
     if (longitude === null) errors.longitude = 'Enter the longitude as a number, such as 75.79. Use a minus sign for west.';
   }
   if (Object.keys(errors).length || latitude === null || longitude === null) return { errors };
   return {
     person: {
       name: d.name.trim() || fallbackName, date: d.date, time: d.timeUnknown ? null : d.time.slice(0, 5),
-      latitude, longitude, timeZone: city?.timeZone ?? d.timeZone,
+      latitude, longitude, timeZone: d.timeZone,
     },
   };
 }

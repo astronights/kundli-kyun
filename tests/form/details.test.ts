@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CITY_NAMES, findCity } from '../../src/content/cities.ts';
-import { EMPTY, check, latestAdultBirth, timeZones } from '../../src/form/details.ts';
+import { EMPTY, check, latestAdultBirth } from '../../src/form/details.ts';
 
-const good = { ...EMPTY, date: '1996-03-14', time: '07:25', place: 'Jaipur' };
+const good = { ...EMPTY, date: '1996-03-14', time: '07:25', place: 'Jaipur, Rajasthan, India', listed: true, latitude: '26.91', longitude: '75.79' };
 const errors = (change: object, on = '2026-12-22') => { const r = check({ ...good, ...change }, 'Bride', on); return 'errors' in r ? Object.keys(r.errors) : []; };
 
 describe('birth details', () => {
@@ -18,27 +17,15 @@ describe('birth details', () => {
     expect(errors({ date: '2010-03-01' }, '2028-02-29')).toEqual(['date']);
   });
   it('refuses dates that do not exist', () => expect(errors({ date: '1996-02-30' })).toEqual(['date']));
-  it('uses the typed position only for places it does not know', () => {
-    expect(check({ ...good, latitude: '1', longitude: '1' }, 'x')).toMatchObject({ person: { latitude: 26.91 } });
-    expect(check({ ...good, place: 'x', latitude: '−33.9', longitude: ' 18.4 ', timeZone: 'Africa/Johannesburg' }, 'x')).toMatchObject({ person: { latitude: -33.9, longitude: 18.4, timeZone: 'Africa/Johannesburg' } });
-    expect(errors({ place: 'x', latitude: '', longitude: '' })).toEqual(['latitude', 'longitude']);
-    expect(errors({ place: 'x', latitude: '26.9N', longitude: '75' })).toEqual(['latitude']);
+  it('takes a typed position for a place that is not listed', () => {
+    const typed = { place: 'x', listed: false };
+    expect(check({ ...good, ...typed, latitude: '−33.9', longitude: ' 18.4 ', timeZone: 'Africa/Johannesburg' }, 'x')).toMatchObject({ person: { latitude: -33.9, longitude: 18.4, timeZone: 'Africa/Johannesburg' } });
+    expect(errors({ ...typed, latitude: '', longitude: '' })).toEqual(['place']);
+    expect(errors({ ...typed, latitude: '26.9', longitude: '' })).toEqual(['longitude']);
+    expect(errors({ ...typed, latitude: '26.9N', longitude: '75' })).toEqual(['latitude']);
   });
-});
-
-describe('cities', () => {
-  it('finds a city by its old or new name, in any case', () => {
-    expect(findCity(' bangalore ')).toBe(findCity('Bengaluru'));
-    expect(findCity('Atlantis')).toBeUndefined();
-  });
-  it('gives every suggestion a usable position and time zone', () => {
-    const zones = new Set(timeZones());
-    for (const name of CITY_NAMES) {
-      const city = findCity(name)!;
-      expect(Math.abs(city.latitude), name).toBeLessThanOrEqual(66);
-      expect(Number.isFinite(city.longitude), name).toBe(true);
-      expect(() => new Intl.DateTimeFormat('en', { timeZone: city.timeZone }), name).not.toThrow();
-    }
-    expect(zones.has('Asia/Kolkata')).toBe(true);
+  it('shows a latitude problem where it can be seen', () => {
+    expect(errors({ latitude: '69.65' })).toEqual(['place']);
+    expect(errors({ listed: false, latitude: '69.65' })).toEqual(['latitude']);
   });
 });
