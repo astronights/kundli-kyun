@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { castChart, type BirthDetails } from '../../src/engine/index.ts';
 import { calibrate } from '../../src/rules/calibrate.ts';
+import { compareThemes } from '../../src/rules/couple.ts';
 import { readThemes } from '../../src/rules/evaluate.ts';
 import { validate } from '../../tools/rules/validate.ts';
 import { randomBirth, seeded } from '../engine/random.ts';
@@ -37,6 +38,19 @@ describe.skipIf(!available)('rules.json matches the prototype', () => {
     }
     // With the birth time known, every rule must have been true at least once, or it was never compared.
     if (kind === 'known') expect(book.rules.map((r) => r.id).filter((id) => !fired.has(id))).toEqual([]);
+  }, 60_000);
+
+  it('gives the same couple comments on 500 random couples', () => {
+    const { readings, calibration, book } = load();
+    const rnd = seeded(5);
+    for (let i = 0; i < 500; i++) {
+      const births = [randomBirth(rnd), randomBirth(rnd)];
+      const old = births.map((b, n) => starter.chart({ name: `P${n}`, date: b.date, time: b.time, lat: b.latitude, lon: b.longitude, tz: b.timeZone }));
+      const before = readings.couple(old[0], old[1], readings.tendencies(old[0]), readings.tendencies(old[1])).sort((x: any, y: any) => y.gap - x.gap);
+      const [a, b] = births.map((x) => readThemes(castChart(x), book, calibration));
+      expect(compareThemes(a!, b!, ['P0', 'P1'], book.texts).map((x) => [x.theme.id, x.percentiles, x.text, x.ask]))
+        .toEqual(before.map((x: any) => [x.id, [x.a, x.b], x.text, x.ask]));
+    }
   }, 60_000);
 
   it('gives the same calibration', () => {

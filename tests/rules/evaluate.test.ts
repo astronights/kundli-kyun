@@ -62,7 +62,7 @@ describe('explanations', () => {
 
 it('turns a score into a percentile and level', () => {
   const theme = { id: 'test', name: 'Test', high: 'high text', mid: 'mid text', low: 'low text' };
-  const book = { themes: [theme], rules: [rule({ gana: ['Manushya'] }, 'x', 2)] };
+  const book = { themes: [theme], rules: [rule({ gana: ['Manushya'] }, 'x', 2)], texts: {} };
   const read = (shares: Record<string, number>) => readThemes(chart, book, { full: { test: shares }, moon: {} })[0]!;
   expect(read({ 0: 0.6, 2: 0.4 })).toMatchObject({ score: 2, percentile: 80, level: 'high', text: 'high text' });
   expect(read({ 2: 1 })).toMatchObject({ percentile: 50, level: 'mid' });

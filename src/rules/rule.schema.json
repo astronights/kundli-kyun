@@ -17,11 +17,22 @@
       "items": {
         "$ref": "#/$defs/rule"
       }
+    },
+    "texts": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z]+(\\.[A-Za-z0-9-]+)+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   },
   "required": [
     "themes",
-    "rules"
+    "rules",
+    "texts"
   ],
   "additionalProperties": false,
   "$defs": {
