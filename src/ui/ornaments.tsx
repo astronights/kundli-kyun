@@ -58,6 +58,15 @@ export function Knot() {
   );
 }
 
+/** The cusped top of a jharokha window. It sits on a panel of the same colour. */
+export function Arch() {
+  return (
+    <svg className="arch" viewBox="0 0 400 88" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path d="M0 89V74Q4 52 28 53Q34 34 62 36Q72 19 104 22Q118 8 150 11Q182 13 200 0Q218 13 250 11Q282 8 296 22Q328 19 338 36Q366 34 372 53Q396 52 400 74V89Z" />
+    </svg>
+  );
+}
+
 /** A thin line with one small lotus, used only between major sections. */
 export function SectionBreak() {
   return (

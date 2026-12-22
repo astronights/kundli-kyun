@@ -92,6 +92,15 @@ function moonDay(date: string, timeZone: string): MoonDay {
   return { nakshatras: [nakshatraOf(start), nakshatraOf(end)], signs: [signOf(start), signOf(end)] };
 }
 
+/** Sidereal Moon longitudes every 15 minutes through a birth day, for when the birth time is not known. */
+export function moonThroughDay({ date, timeZone }: Pick<BirthDetails, 'date' | 'timeZone'>): number[] {
+  return Array.from({ length: 96 }, (_, i) => {
+    const clock = `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`;
+    const t = MakeTime(toUTC(date, clock, timeZone));
+    return normalizeDegrees(moonLongitude(t) - lahiriAyanamsa(t));
+  });
+}
+
 export const signOnHouse = (c: Chart, house: number): number => (c.firstSign + house - 1) % 12;
 export const lordOfHouse = (c: Chart, house: number): SignLord => signLord(signOnHouse(c, house));
 /** The house that the lord of `house` sits in. */

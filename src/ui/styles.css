@@ -146,3 +146,32 @@ footer p + p { margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Form */
+.couple-form { padding-top: 48px; }
+.couple-form h1 { font-size: clamp(38px, 6vw, 60px); color: var(--rani); }
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 40px clamp(24px, 4vw, 48px); align-items: start; margin-top: 40px; }
+.panel { border: 0; margin: 0; padding: 0; }
+.arch { display: block; width: 100%; height: 76px; margin-bottom: -1px; fill: var(--pale); }
+.panel-body { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; align-items: start; background: var(--pale); border-radius: 0 0 18px 18px; padding: 0 clamp(18px, 3vw, 32px) 32px; }
+.panel h2 { grid-column: 1 / -1; justify-self: center; font: 400 34px/1.1 var(--display); margin-top: -10px; }
+.wide { grid-column: 1 / -1; }
+.field label { display: block; font-weight: 500; font-size: 17px; }
+.field input, .field select { display: block; width: 100%; min-height: 50px; margin-top: 4px; padding: 8px 12px; font: 400 17px Mukta, sans-serif; color: var(--ink); background: var(--bg); border: 1px solid var(--dim); border-radius: 10px; appearance: none; }
+.field select { appearance: auto; }
+.field input::placeholder { color: var(--dim); opacity: 1; }
+.field input:disabled { opacity: .5; }
+.field [aria-invalid='true'] { border: 2px solid var(--rani); }
+.error { color: var(--rani); font-weight: 500; font-size: 16px; line-height: 1.35; margin-top: 6px; }
+.hint { font-size: 16px; line-height: 1.4; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.check input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--rani); }
+.form-status { min-height: 28px; margin-top: 24px; font-weight: 700; color: var(--rani); }
+.actions { display: flex; flex-wrap: wrap; gap: 14px; }
+.couple-form .actions { margin-top: 8px; }
+.band.actions { padding-top: 0; }
+.privacy { color: var(--dim); font-size: 16px; margin-top: 18px; }
+.couple:focus { outline: none; }
+.unknown { max-width: 480px; margin: 20px auto 0; padding-top: 16px; border-top: 1px solid #ffffff40; font-size: 17px; line-height: 1.45; }
+.unknown p + p { margin-top: 8px; }
+.aside { margin-top: 20px; }

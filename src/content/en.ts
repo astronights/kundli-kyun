@@ -1,6 +1,6 @@
 /** English wording for what the engine finds. The engine returns codes, so another language only needs its own copy of this file. */
 import {
-  NAKSHATRAS, PLANET_NAMES, SIGNS, at, signLord,
+  NAKSHATRAS, PLANET_NAMES, SIGNS, at, nakshatraOf, signLord, signOf,
   type Ashtakoot, type BhakootDosha, type Chart, type KootaResult, type Mangal, type MangalException, type MangalReference, type NadiDosha,
 } from '../engine/index.ts';
 import { ordinal } from '../rules/evaluate.ts';
@@ -66,6 +66,18 @@ export function mangalText(c: Chart, m: Mangal): { level: string; fact: string; 
     exceptions: m.exceptions.map((e) => exceptions[e]),
   };
 }
+/** What an unknown birth time leaves open for one person. */
+export function unknownTimeText(moons: readonly number[]): string {
+  const names = (all: number[], table: readonly string[]) => [...new Set(all)].map((i) => at(table, i)).join(' to ');
+  const stars = moons.map(nakshatraOf);
+  const signs = moons.map(signOf);
+  const changed = [
+    ...(new Set(stars).size > 1 ? [`birth star (${names(stars, NAKSHATRAS)})`] : []),
+    ...(new Set(signs).size > 1 ? [`Moon sign (${names(signs, SIGNS)})`] : []),
+  ];
+  return changed.length ? `The ${changed.join(' and ')} changed that day.` : 'The birth star and Moon sign stayed the same all day.';
+}
+
 /** The couple's result, from the main reference point of each. */
 export function mangalPair([a, b]: [Mangal, Mangal]): string {
   if (a.fromMainReference && b.fromMainReference) return 'Balanced, both have it';
