@@ -6,7 +6,7 @@ const errors = (change: object, on = '2026-12-22') => { const r = check({ ...goo
 
 describe('birth details', () => {
   it('turns a filled form into a person', () => {
-    expect(check(good, 'Bride')).toEqual({ person: { name: 'Bride', date: '1996-03-14', time: '07:25', latitude: 26.91, longitude: 75.79, timeZone: 'Asia/Kolkata' } });
+    expect(check(good, 'Bride')).toEqual({ person: { name: 'Bride', date: '1996-03-14', time: '07:25', place: 'Jaipur, Rajasthan, India', latitude: 26.91, longitude: 75.79, timeZone: 'Asia/Kolkata' } });
     expect(check({ ...good, name: ' Asha ', timeUnknown: true }, 'Bride')).toMatchObject({ person: { name: 'Asha', time: null } });
   });
   it('allows someone on their 18th birthday, not the day before', () => {

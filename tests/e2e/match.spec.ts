@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { readFile } from 'node:fs/promises';
 import { RULES, moonDay } from './fixture.ts';
 
 test.beforeEach(({ page }) => page.route('**/api/rules', (route) => route.fulfill({ json: RULES })));
@@ -196,10 +198,13 @@ test('nothing typed is sent anywhere or put in the address', async ({ page }) =>
   await fill(page, 'Groom', GROOM);
   await submit(page);
   await expect(score(page)).toBeVisible();
+  await page.getByLabel('Include birth details and charts').check();
+  await page.getByRole('button', { name: 'Make the PDF' }).click();
+  await expect(page.getByText('The PDF is ready.')).toBeVisible();
   expect(new URL(page.url()).pathname + new URL(page.url()).search + new URL(page.url()).hash).toBe('/match');
   expect(sent.length).toBeGreaterThan(0);
   for (const s of sent) {
-    expect(s).toMatch(/^GET (http:\/\/localhost:4173|data:)/);
+    expect(s).toMatch(/^GET (http:\/\/localhost:4173|data:|blob:)/);
     expect(s).not.toMatch(/Qwertyname|Vikram|1996|1994|07:25|21:10|Jaipur|Pune|26\.91|75\.79/);
   }
 });
@@ -213,4 +218,69 @@ test('the rules failing to load can be retried', async ({ page }) => {
   fail = false;
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(score(page)).toHaveAccessibleName(/^24\.5/);
+});
+
+test.describe('the PDF', () => {
+  const PRIVATE = /1996|1994|07:25|21:10|Jaipur|Pune|26\.91|73\.86|Kolkata|Navamsa|Position|quarter/;
+  async function results(page: Page, bride = BRIDE.name) {
+    await page.goto('/match');
+    await fill(page, 'Bride', { ...BRIDE, name: bride });
+    await fill(page, 'Groom', GROOM);
+    await submit(page);
+    await expect(score(page)).toBeVisible();
+  }
+  async function download(page: Page) {
+    await page.getByRole('button', { name: 'Make the PDF' }).click();
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download the PDF' }).click()]);
+    const pdf = await getDocument({ data: new Uint8Array(await readFile(await file.path())), verbosity: 0 }).promise;
+    const pages = await Promise.all(Array.from({ length: pdf.numPages }, async (_, i) => (await (await pdf.getPage(i + 1)).getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join(' ')));
+    return { name: file.suggestedFilename(), pages, text: pages.join('\n'), title: ((await pdf.getMetadata()).info as { Title: string }).Title };
+  }
+
+  test('has the results but no birth details unless asked', async ({ page }) => {
+    await results(page);
+    const { name, pages, text, title } = await download(page);
+    expect(name).toBe('Kundli match - Asha and Vikram.pdf');
+    expect(title).toBe('Asha and Vikram: kundli match');
+    for (const words of ['Asha and Vikram', '24.5', 'Bhakoot dosha', 'Asha more than Vikram', 'The Moon is in Sagittarius', 'Unverified']) expect(text).toContain(words);
+    for (const p of pages) expect(p).toContain('There is no scientific evidence');
+    expect(text).not.toMatch(PRIVATE);
+  });
+
+  test('includes birth details and charts when asked', async ({ page }) => {
+    await results(page);
+    await page.getByRole('button', { name: 'Make the PDF' }).click();
+    await expect(page.getByText('The PDF is ready.')).toBeVisible();
+    await page.getByLabel('Include birth details and charts').check(); // The PDF already made no longer fits, so it goes.
+    await expect(page.getByRole('link', { name: 'Download the PDF' })).toHaveCount(0);
+    const { text } = await download(page);
+    for (const words of ['14 March 1996', '07:25', 'Jaipur, Rajasthan, India', 'Pisces ascendant', 'Navamsa', 'Uttara Bhadrapada']) expect(text).toContain(words);
+  });
+
+  test('replaces a name its fonts cannot print', async ({ page }) => {
+    await results(page, 'பிரியா');
+    await expect(page.getByText('The PDF can only print names in English or Hindi letters')).toBeVisible();
+    expect((await download(page)).text).toContain('Bride and Vikram');
+  });
+
+  test('can be shared where the device allows it', async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.canShare = () => true;
+      navigator.share = async (d) => { (window as unknown as { shared: string }).shared = `${d?.files?.[0]?.name} ${d?.files?.[0]?.type}`; };
+    });
+    await results(page);
+    await page.getByRole('button', { name: 'Make the PDF' }).click();
+    await page.getByRole('button', { name: 'Share the PDF' }).click();
+    expect(await page.evaluate(() => (window as unknown as { shared: string }).shared)).toBe('Kundli match - Asha and Vikram.pdf application/pdf');
+  });
+
+  test('says so if it cannot be made, and can try again', async ({ page }) => {
+    await results(page);
+    await page.route('**/mukta-latin-400-normal-*.woff', (route) => route.abort());
+    await page.getByRole('button', { name: 'Make the PDF' }).click();
+    await expect(page.getByText('The PDF could not be made.')).toBeVisible();
+    await page.unroute('**/mukta-latin-400-normal-*.woff');
+    await page.getByRole('button', { name: 'Make the PDF' }).click();
+    await expect(page.getByText('The PDF is ready.')).toBeVisible();
+  });
 });

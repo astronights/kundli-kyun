@@ -51,7 +51,7 @@ export function check(d: Details, fallbackName: string, on = today()): { person:
   return {
     person: {
       name: d.name.trim() || fallbackName, date: d.date, time: d.timeUnknown ? null : d.time.slice(0, 5),
-      latitude, longitude, timeZone: d.timeZone,
+      place: d.place.trim(), latitude, longitude, timeZone: d.timeZone,
     },
   };
 }
