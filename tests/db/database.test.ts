@@ -14,6 +14,7 @@ const book: RuleBook = {
     { id: 'test.b', theme: 'test', when: { lordOf: 1, inHouse: [2, 1] }, points: -2, because: 'plain "text"', source: null, status: 'unverified', reviewedBy: null },
     { id: 'test.a', theme: 'test', when: { gana: ['Deva'] }, points: 1, because: [{ when: { gana: ['Deva'] }, text: 'x' }], source: { text: 't', chapter: '1' }, status: 'reviewed', reviewedBy: 'Someone' },
   ],
+  texts: { 'b.x': 'second key first', 'a.x': 'x' },
 };
 const calibration: Calibration = { full: { test: { 0: 1 } }, moon: { test: { 0: 0.5, 1: 0.5 } } };
 
@@ -41,7 +42,7 @@ describe.skipIf(!server)('database', () => {
   it('applies each migration once', async () => {
     const all = readMigrations();
     expect(await migrate(db, all)).toEqual(all.map((m) => m.name));
-    expect(await tables()).toEqual(['calibration', 'rules', 'schema_migrations', 'themes']);
+    expect(await tables()).toEqual(['calibration', 'rules', 'schema_migrations', 'texts', 'themes']);
     expect(await migrate(db, all)).toEqual([]);
     expect(await migrate(db, [...all, { name: 'next', sql: 'create table extra (id int)' }])).toEqual(['next']);
   });
@@ -55,13 +56,34 @@ describe.skipIf(!server)('database', () => {
     await expect(migrate(db, [])).rejects.toThrow('missing');
   });
 
-  it('will not load rules before the tables exist', () => expect(saveBook(db, book, calibration, false)).rejects.toThrow('does not exist yet'));
+  it('will not load rules before the tables exist', () => expect(saveBook(db, book, calibration, false)).rejects.toThrow('missing or out of date'));
   it('loads rules and reads the same ones back, in order', async () => {
     await migrate(db, readMigrations());
-    expect(await saveBook(db, book, calibration, false)).toEqual({ added: ['theme test', 'test.b', 'test.a'], changed: [], removed: [], applied: true });
+    expect(await saveBook(db, book, calibration, false)).toEqual({ added: ['theme test', 'test.b', 'test.a', 'text b.x', 'text a.x'], changed: [], removed: [], applied: true });
     expect(await readBook(db)).toEqual(book);
     expect((await db.query("select shares from calibration where mode = 'moon'")).rows).toEqual([{ shares: calibration.moon.test }]);
     expect(await saveBook(db, book, calibration, false)).toEqual({ added: [], changed: [], removed: [], applied: true });
+  });
+  it('serves the rules, or says it cannot', async () => {
+    const url = new URL(server!);
+    url.pathname = `/${name}`;
+    process.env.DATABASE_URL = url.href;
+    const { default: handler, close } = await import('../../api/rules.js');
+    const call = async (method = 'GET') => {
+      const reply = { code: 0, body: undefined as unknown, headers: {} as Record<string, string> };
+      const response = { setHeader: (k: string, v: string) => { reply.headers[k] = v; }, status: (code: number) => { reply.code = code; return response; }, json: (body: unknown) => { reply.body = body; } };
+      await handler({ method }, response);
+      return reply;
+    };
+    try {
+      await migrate(db, readMigrations());
+      expect(await call()).toMatchObject({ code: 503, headers: { 'Cache-Control': 'no-store' } });
+      await saveBook(db, book, calibration, false);
+      const reply = await call();
+      expect(reply.code).toBe(200);
+      expect(reply.body).toEqual({ ...book, calibration });
+      expect(await call('POST')).toMatchObject({ code: 405 });
+    } finally { await close(); }
   });
   it('changes or removes rules only when told to', async () => {
     await migrate(db, readMigrations());

@@ -46,8 +46,12 @@ export interface Rule {
 }
 
 export interface Theme { id: string; name: string; high: string; mid: string; low: string }
-export interface RuleBook { themes: Theme[]; rules: Rule[] }
+/** Texts that are not tied to one rule, by key: see texts.ts. */
+export type Texts = Record<string, string>;
+export interface RuleBook { themes: Theme[]; rules: Rule[]; texts: Texts }
 
 /** Share of random births at each score, per theme. Kept apart by whether the birth time is known. */
 export type Distribution = Record<string, number>;
 export type Calibration = Record<'full' | 'moon', Record<string, Distribution>>;
+/** What /api/rules returns. */
+export interface RulesResponse extends RuleBook { calibration: Calibration }

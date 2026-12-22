@@ -7,7 +7,7 @@ import { readBook } from './db.ts';
 /** One field per line, so changes are easy to see. */
 const block = (entries: object[]) =>
   entries.map((e) => `    {\n${Object.entries(e).map(([k, v]) => `      ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n    }`).join(',\n');
-const format = (book: RuleBook) => `{\n  "themes": [\n${block(book.themes)}\n  ],\n  "rules": [\n${block(book.rules)}\n  ]\n}\n`;
+const format = (book: RuleBook) => `{\n  "themes": [\n${block(book.themes)}\n  ],\n  "rules": [\n${block(book.rules)}\n  ],\n  "texts": {\n${Object.entries(book.texts).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n  }\n}\n`;
 
 await main(async () => {
   const book = await withDatabase(readBook);

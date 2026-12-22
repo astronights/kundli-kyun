@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { Ajv } from 'ajv';
+import { requiredTexts } from '../../src/rules/texts.ts';
 import type { RuleBook } from '../../src/rules/types.ts';
 
 const schema = JSON.parse(readFileSync(new URL('../../src/rules/rule.schema.json', import.meta.url), 'utf8'));
@@ -26,6 +27,7 @@ export function validate(data: unknown): RuleBook {
     const repeated = (ids: string[]) => new Set(ids.filter((id, i) => ids.indexOf(id) !== i));
     for (const id of repeated(data.themes.map((t) => t.id))) problems.push(`Theme ${id} appears twice`);
     for (const id of repeated(data.rules.map((r) => r.id))) problems.push(`Rule ${id} appears twice`);
+    for (const key of requiredTexts(data.themes)) if (!data.texts[key]) problems.push(`The text ${key} is missing`);
     for (const r of data.rules) {
       if (!themes.has(r.theme)) problems.push(`Rule ${r.id}: there is no theme "${r.theme}"`);
       if (!r.id.startsWith(`${r.theme}.`)) problems.push(`Rule ${r.id}: the id must start with "${r.theme}."`);
