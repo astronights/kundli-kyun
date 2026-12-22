@@ -242,7 +242,7 @@ test.describe('the PDF', () => {
     const { name, pages, text, title } = await download(page);
     expect(name).toBe('Kundli match - Asha and Vikram.pdf');
     expect(title).toBe('Asha and Vikram: kundli match');
-    for (const words of ['Asha and Vikram', '24.5', 'Bhakoot dosha', 'Asha more than Vikram', 'The Moon is in Sagittarius', 'Unverified']) expect(text).toContain(words);
+    for (const words of ['Asha and Vikram', '24.5', 'Bhakoot dosha', 'Asha more than Vikram', 'The Moon is in Sagittarius', 'Modern interpretation', 'Narada Purana', 'Invented Text 1.2']) expect(text).toContain(words);
     for (const p of pages) expect(p).toContain('There is no scientific evidence');
     expect(text).not.toMatch(PRIVATE);
   });

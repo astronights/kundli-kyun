@@ -7,6 +7,6 @@ export function Why({ about, children }: { about: string; children: ReactNode })
   return <details className="why"><summary>Why<span className="visually-hidden">: {about}</span></summary><div>{children}</div></details>;
 }
 
-export function RuleStatus({ rule }: { rule: Pick<Rule, 'status' | 'reviewedBy'> }) {
+export function RuleStatus({ rule }: { rule: Pick<Rule, 'status' | 'source' | 'reviewedBy'> }) {
   return <span className="status">{ruleStatus(rule)}</span>;
 }

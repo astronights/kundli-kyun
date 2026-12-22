@@ -38,34 +38,23 @@ function newFacts(c: Chart) {
   };
 }
 
-/** The prototype wrote exceptions as sentences. These patterns tie each sentence to its new code. */
-const EXCEPTIONS: [string, RegExp][] = [
-  ['same-lord', /^both Moon signs are ruled by/], ['mutual-friends', /are mutual friends$/],
-  ['same-star-different-pada', /different quarters of it$/], ['same-sign-different-star', /^same Moon sign/], ['same-star-different-sign', /^same birth star, but different Moon signs/],
-  ['mars-exalted', /^Mars is exalted/], ['mars-own-sign', /^Mars is in its own sign/], ['jupiter-conjunct-mars', /^Jupiter sits with/],
-  ['jupiter-aspects-mars', /^Jupiter aspects/], ['mars-in-jupiter-sign', /^Mars is in a sign of Jupiter/], ['mars-benefic-for-ascendant', /ascendant, for which Mars is a benefic$/],
-];
-const codes = (sentences: string[]) => sentences.map((s) => EXCEPTIONS.find(([, r]) => r.test(s))?.[0] ?? `unknown: ${s}`);
-
+/** The exceptions now follow the texts instead of the prototype, so they are tested in doshas.test.ts. */
 function oldMatch(m: any) {
   const dosha = (id: string) => m.dosha.find((d: any) => d.id === id);
   const bhakoot = dosha('Bhakoot dosha');
   const nadi = dosha('Nadi dosha');
   return {
     points: m.K.map((k: any) => [k.max, k.pts]), total: m.total,
-    bhakoot: bhakoot ? [bhakoot.why.match(/fall (\d+)\w+ and (\d+)/).slice(1).join('/'), codes(bhakoot.cancel)] : null,
-    nadi: nadi ? [nadi.why.split(' ')[2], codes(nadi.cancel)] : null,
+    bhakoot: bhakoot ? bhakoot.why.match(/fall (\d+)\w+ and (\d+)/).slice(1).join('/') : null,
+    nadi: nadi ? nadi.why.split(' ')[2] : null,
   };
 }
 const newMatch = (m: Ashtakoot) => ({
-  points: m.kootas.map((k) => [k.max, k.points]), total: m.total,
-  bhakoot: m.bhakootDosha && [m.bhakootDosha.axis, m.bhakootDosha.exceptions],
-  nadi: m.nadiDosha && [m.nadiDosha.nadi, m.nadiDosha.exceptions],
+  points: m.kootas.map((k) => [k.max, k.points]), total: m.total, bhakoot: m.bhakootDosha?.axis ?? null, nadi: m.nadiDosha?.nadi ?? null,
 });
-const oldMangal = (m: any) => ({
-  from: m.from.map((f: any) => [f.n.toLowerCase(), f.h]), exceptions: codes(m.cancel), main: m.main, level: m.level.toLowerCase(),
-});
-const newMangal = (m: Mangal) => ({ from: m.from.map((f) => [f.reference, f.house]), exceptions: m.exceptions, main: m.fromMainReference, level: m.level });
+/** The prototype's placements are ours and the wider tradition's together. */
+const oldMangal = (m: any) => m.from.map((f: any) => [f.n.toLowerCase(), f.h]);
+const newMangal = (m: Mangal) => [...(m.house === null ? [] : [['ascendant', m.house]]), ...m.wider.map((f) => [f.reference, f.house])];
 
 describe('the port matches the prototype', () => {
   it.each([['known', 1], ['unknown', 2]])('on 500 random charts with birth time %s', (kind, seed) => {

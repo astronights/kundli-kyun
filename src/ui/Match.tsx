@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { kootaValues, KOOTA_NAMES, verdict } from '../content/en.ts';
+import { kootaValues, KOOTA_NAMES, KOOTA_SOURCE, verdict } from '../content/en.ts';
 import { SAMPLE, type Person } from '../content/sample.ts';
 import { NAKSHATRAS, PLANETS, PLANET_NAMES, SIGNS, at, dashaAt, dignity, nakshatraOf, type Ashtakoot, type Chart } from '../engine/index.ts';
 import { deleteCouple, loadCouple, saveCouple } from '../form/storage.ts';
@@ -123,6 +123,7 @@ function Score({ names, match, texts, note, unknown }: { names: Pair<string>; ma
           })}
         </ol>
       </div>
+      <p className="source">{KOOTA_SOURCE.before}<a href={KOOTA_SOURCE.url}>{KOOTA_SOURCE.name}</a>{KOOTA_SOURCE.after}</p>
     </section>
   );
 }
@@ -131,12 +132,13 @@ function Doshas({ doshas }: { doshas: DoshaResult[] }) {
   return (
     <section className="band" aria-labelledby="doshas">
       <h2 id="doshas">Doshas</h2>
-      <p className="lead">The three checks families ask about first, with every exception found.</p>
+      <p className="lead">The three checks families ask about first, with every exception found and the text it comes from.</p>
       <div className="columns three">
         {doshas.map((d) => (
           <div key={d.name} className="dosha">
             <h3>{d.name} dosha</h3><p className="state">{d.state}</p>
             {d.lines.map((l, i) => <p key={i}>{l.lead && <strong>{l.lead} </strong>}{l.text}</p>)}
+            <p className="source">Source: <a href={d.source.url}>{d.source.text}</a></p>
           </div>
         ))}
       </div>

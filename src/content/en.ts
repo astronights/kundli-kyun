@@ -1,7 +1,7 @@
 /** English wording for what the engine finds. The engine returns codes, so another language only needs its own copy of this file. */
 import {
   NAKSHATRAS, PLANET_NAMES, SIGNS, at, nakshatraOf, signLord, signOf,
-  type Ashtakoot, type BhakootDosha, type Chart, type KootaResult, type Mangal, type MangalException, type MangalReference, type NadiDosha,
+  type Ashtakoot, type BhakootDosha, type KootaResult, type Mangal, type MangalReference, type NadiDosha,
 } from '../engine/index.ts';
 import { ordinal } from '../rules/evaluate.ts';
 
@@ -35,7 +35,6 @@ export function bhakootText(match: Ashtakoot): { fact: string; exceptions: strin
 }
 
 const NADI_EXCEPTIONS: Record<NadiDosha['exceptions'][number], string> = {
-  'same-star-different-pada': 'Same birth star, but different quarters of it.',
   'same-sign-different-star': 'Same Moon sign, but different birth stars.',
   'same-star-different-sign': 'Same birth star, but different Moon signs.',
 };
@@ -47,23 +46,19 @@ export function nadiText(match: Ashtakoot): { fact: string; exceptions: string[]
 
 const REFERENCES: Record<MangalReference, string> = { ascendant: 'the ascendant', moon: 'the Moon', venus: 'Venus' };
 const MANGAL_LEVELS: Record<Mangal['level'], string> = {
-  none: 'not Manglik', mild: 'mildly Manglik', cancelled: 'Manglik, with an exception', present: 'Manglik',
+  none: 'is not Manglik', cancelled: 'is Manglik, with an exception', present: 'is Manglik', unknown: 'needs a birth time for this check',
 };
-export function mangalText(c: Chart, m: Mangal): { level: string; fact: string; exceptions: string[] } {
-  const exceptions: Record<MangalException, string> = {
-    'mars-exalted': `Mars is exalted in ${at(SIGNS, c.sign.Ma)}.`,
-    'mars-own-sign': `Mars is in its own sign, ${at(SIGNS, c.sign.Ma)}.`,
-    'jupiter-conjunct-mars': 'Jupiter sits with Mars.',
-    'jupiter-aspects-mars': 'Jupiter aspects Mars.',
-    'mars-in-jupiter-sign': `Mars is in ${at(SIGNS, c.sign.Ma)}, a sign of Jupiter.`,
-    'mars-benefic-for-ascendant': `Mars is a benefic for a ${at(SIGNS, c.firstSign)} ascendant.`,
-  };
-  const places = m.from.map((f) => `${ordinal(f.house)} from ${REFERENCES[f.reference]}`);
-  const list = places.length > 1 ? `${places.slice(0, -1).join(', ')} and ${places.at(-1)}` : places[0];
+const list = (items: string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items.join(''));
+export function mangalText(m: Mangal): { level: string; facts: string[] } {
+  const fact = m.level === 'unknown' ? 'It is counted from the ascendant.'
+    : m.house === null ? 'Mars is not in the 4th, 7th, 8th or 12th house.' : `Mars is in the ${ordinal(m.house)} house.`;
   return {
     level: MANGAL_LEVELS[m.level],
-    fact: list ? `Mars is ${list}.` : 'Mars is outside the Mangal houses from every reference point.',
-    exceptions: m.exceptions.map((e) => exceptions[e]),
+    facts: [
+      fact,
+      ...m.exceptions.map((e) => `${e.planet === 'Mo' ? 'The waxing Moon' : PLANET_NAMES[e.planet]} ${e.how === 'conjunct' ? 'sits with' : 'aspects'} Mars, which cancels it.`),
+      ...(m.wider.length ? [`Some families also count Mars ${list(m.wider.map((w) => `${ordinal(w.house)} from ${REFERENCES[w.reference]}`))}.`] : []),
+    ],
   };
 }
 /** What an unknown birth time leaves open for one person. */
@@ -78,9 +73,22 @@ export function unknownTimeText(moons: readonly number[]): string {
   return changed.length ? `The ${changed.join(' and ')} changed that day.` : 'The birth star and Moon sign stayed the same all day.';
 }
 
-/** The couple's result, from the main reference point of each. */
+/** The couple's result. When both have it, it has no effect. */
 export function mangalPair([a, b]: [Mangal, Mangal]): string {
-  if (a.fromMainReference && b.fromMainReference) return 'Balanced, both have it';
+  if (a.level === 'unknown' || b.level === 'unknown') return 'Needs both birth times';
+  if (a.level === 'present' && b.level === 'present') return 'Balanced, both have it';
   if (a.level === 'present' || b.level === 'present') return 'One-sided';
-  return a.level === 'none' && b.level === 'none' ? 'Clear' : 'Minor or cancelled';
+  return a.level === 'none' && b.level === 'none' ? 'Clear' : 'Cancelled';
 }
+
+const NARADA = 'https://www.wisdomlib.org/hinduism/book/narada-purana-english/d/doc1597834.html';
+/** Only texts we have opened and found the rule in. See docs/sources.md. */
+export const DOSHA_SOURCES = {
+  Mangal: { text: 'Brihat Parashara Hora Shastra 80.47–49', url: 'https://archive.org/details/ParasharaHoraSastra' },
+  Nadi: { text: 'Narada Purana I.56.497–498 and 509–510', url: NARADA },
+  Bhakoot: { text: 'Narada Purana I.56.503–504', url: NARADA },
+};
+export const KOOTA_SOURCE = {
+  before: 'Varna, Yoni, Graha Maitri, Gana, Bhakoot and Nadi are described in the ', name: 'Narada Purana I.56.499–510', url: NARADA,
+  after: '. We have not yet found a text we can open for Vashya, Tara or the points.',
+};

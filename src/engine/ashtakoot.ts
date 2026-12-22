@@ -1,11 +1,11 @@
 /**
  * The 36-point Ashtakoot score. It depends only on the two Moon longitudes.
  *
- * The tables are carried over from the prototype. None has been checked against
- * a text yet, so treat all of them as unverified. Gana is the one table where
+ * The tables are carried over from the prototype. docs/sources.md says which of
+ * them a text supports; no text has been found for the points. Gana is the one table where
  * swapping bride and groom changes a value; Varna also depends on the order.
  */
-import { at, countSigns, mod, nakshatraOf, normalizeDegrees, padaOf, signLord, signOf, type SignLord } from './zodiac.ts';
+import { at, countSigns, mod, nakshatraOf, normalizeDegrees, signLord, signOf, type SignLord } from './zodiac.ts';
 
 export const VARNAS = ['Shudra', 'Vaishya', 'Kshatriya', 'Brahmin'] as const;
 export const VASHYAS = ['Chatushpada', 'Manava', 'Jalachara', 'Vanachara', 'Keeta'] as const;
@@ -108,11 +108,13 @@ export type KootaResult =
 export interface BhakootDosha {
   /** The two Moon signs are this far apart, counted both ways. */
   axis: '2/12' | '5/9' | '6/8';
+  /** Narada Purana I.56.504. They never apply to 6/8. */
   exceptions: ('same-lord' | 'mutual-friends')[];
 }
 export interface NadiDosha {
   nadi: Nadi;
-  exceptions: ('same-star-different-pada' | 'same-sign-different-star' | 'same-star-different-sign')[];
+  /** Narada Purana I.56.497-498. The same star in the same sign is never excused, whatever the quarter. */
+  exceptions: ('same-sign-different-star' | 'same-star-different-sign')[];
 }
 export interface Ashtakoot {
   kootas: KootaResult[];
@@ -133,7 +135,7 @@ export function ashtakoot(brideMoon: number, groomMoon: number): Ashtakoot {
   const person = (moon: number) => {
     const sign = signOf(moon);
     const star = nakshatraOf(moon);
-    return { sign, star, pada: padaOf(moon), lord: signLord(sign), varna: varnaOf(sign), vashya: vashyaOf(moon), yoni: yoniOf(star), gana: ganaOf(star), nadi: nadiOf(star) };
+    return { sign, star, lord: signLord(sign), varna: varnaOf(sign), vashya: vashyaOf(moon), yoni: yoniOf(star), gana: ganaOf(star), nadi: nadiOf(star) };
   };
   const b = person(brideMoon);
   const g = person(groomMoon);
@@ -153,16 +155,16 @@ export function ashtakoot(brideMoon: number, groomMoon: number): Ashtakoot {
   let bhakootDosha: BhakootDosha | null = null;
   if (bhakootPoints(distance) === 0) {
     const mutual = relation(b.lord, g.lord) === 'friend' && relation(g.lord, b.lord) === 'friend';
+    const axis = distance === 2 || distance === 12 ? '2/12' : distance === 5 || distance === 9 ? '5/9' : '6/8';
     bhakootDosha = {
-      axis: distance === 2 || distance === 12 ? '2/12' : distance === 5 || distance === 9 ? '5/9' : '6/8',
-      exceptions: b.lord === g.lord ? ['same-lord'] : mutual ? ['mutual-friends'] : [],
+      axis,
+      exceptions: axis === '6/8' ? [] : b.lord === g.lord ? ['same-lord'] : mutual ? ['mutual-friends'] : [],
     };
   }
 
   let nadiDosha: NadiDosha | null = null;
   if (b.nadi === g.nadi) {
     const exceptions: NadiDosha['exceptions'] = [];
-    if (b.star === g.star && b.pada !== g.pada) exceptions.push('same-star-different-pada');
     if (b.sign === g.sign && b.star !== g.star) exceptions.push('same-sign-different-star');
     if (b.star === g.star && b.sign !== g.sign) exceptions.push('same-star-different-sign');
     nadiDosha = { nadi: b.nadi, exceptions };
