@@ -1,0 +1,82 @@
+/** Needs a Postgres server in TEST_DATABASE_URL. Each run makes its own database there and drops it. */
+import pg from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Calibration, RuleBook } from '../../src/rules/types.ts';
+import { migrate, readMigrations } from '../../tools/db/migrations.ts';
+import { readBook, saveBook } from '../../tools/rules/db.ts';
+
+const server = process.env.TEST_DATABASE_URL;
+if (process.env.CI && !server) throw new Error('CI must set TEST_DATABASE_URL');
+
+const book: RuleBook = {
+  themes: [{ id: 'test', name: 'Test', high: 'h', mid: 'm', low: 'l' }],
+  rules: [
+    { id: 'test.b', theme: 'test', when: { lordOf: 1, inHouse: [2, 1] }, points: -2, because: 'plain "text"', source: null, status: 'unverified', reviewedBy: null },
+    { id: 'test.a', theme: 'test', when: { gana: ['Deva'] }, points: 1, because: [{ when: { gana: ['Deva'] }, text: 'x' }], source: { text: 't', chapter: '1' }, status: 'reviewed', reviewedBy: 'Someone' },
+  ],
+};
+const calibration: Calibration = { full: { test: { 0: 1 } }, moon: { test: { 0: 0.5, 1: 0.5 } } };
+
+describe.skipIf(!server)('database', () => {
+  const name = `kundli_test_${process.pid}_${Date.now()}`;
+  let admin: pg.Client;
+  let db: pg.Client;
+  beforeAll(async () => {
+    admin = new pg.Client({ connectionString: server });
+    await admin.connect();
+    await admin.query(`create database ${name}`);
+    const url = new URL(server!);
+    url.pathname = `/${name}`;
+    db = new pg.Client({ connectionString: url.href });
+    await db.connect();
+  });
+  afterAll(async () => {
+    await db?.end();
+    await admin?.query(`drop database if exists ${name}`);
+    await admin?.end();
+  });
+  beforeEach(() => db.query('drop schema public cascade; create schema public'));
+  const tables = async () => (await db.query("select tablename from pg_tables where schemaname = 'public' order by 1")).rows.map((r) => r.tablename);
+
+  it('applies each migration once', async () => {
+    const all = readMigrations();
+    expect(await migrate(db, all)).toEqual(all.map((m) => m.name));
+    expect(await tables()).toEqual(['calibration', 'rules', 'schema_migrations', 'themes']);
+    expect(await migrate(db, all)).toEqual([]);
+    expect(await migrate(db, [...all, { name: 'next', sql: 'create table extra (id int)' }])).toEqual(['next']);
+  });
+  it('saves nothing if a migration fails', async () => {
+    await expect(migrate(db, [{ name: 'a', sql: 'create table a (id int)' }, { name: 'b', sql: 'nonsense' }])).rejects.toThrow('syntax error');
+    expect(await tables()).toEqual([]);
+  });
+  it('refuses an edited or missing migration', async () => {
+    await migrate(db, [{ name: 'a', sql: 'create table a (id int)' }]);
+    await expect(migrate(db, [{ name: 'a', sql: 'create table a (id text)' }])).rejects.toThrow('edited after it was applied');
+    await expect(migrate(db, [])).rejects.toThrow('missing');
+  });
+
+  it('will not load rules before the tables exist', () => expect(saveBook(db, book, calibration, false)).rejects.toThrow('does not exist yet'));
+  it('loads rules and reads the same ones back, in order', async () => {
+    await migrate(db, readMigrations());
+    expect(await saveBook(db, book, calibration, false)).toEqual({ added: ['theme test', 'test.b', 'test.a'], changed: [], removed: [], applied: true });
+    expect(await readBook(db)).toEqual(book);
+    expect((await db.query("select shares from calibration where mode = 'moon'")).rows).toEqual([{ shares: calibration.moon.test }]);
+    expect(await saveBook(db, book, calibration, false)).toEqual({ added: [], changed: [], removed: [], applied: true });
+  });
+  it('changes or removes rules only when told to', async () => {
+    await migrate(db, readMigrations());
+    await saveBook(db, book, calibration, false);
+    const edited = { ...book, rules: [{ ...book.rules[0]!, points: 3 }] };
+    expect(await saveBook(db, edited, calibration, false)).toEqual({ added: [], changed: ['test.b'], removed: ['test.a'], applied: false });
+    expect(await readBook(db)).toEqual(book);
+    expect(await saveBook(db, edited, calibration, true)).toMatchObject({ applied: true });
+    expect(await readBook(db)).toEqual(edited);
+  });
+  it('keeps the old rules if loading fails', async () => {
+    await migrate(db, readMigrations());
+    await saveBook(db, book, calibration, false);
+    const broken = { ...book, rules: [...book.rules, { ...book.rules[0]!, id: 'test.c', points: 0 }] };
+    await expect(saveBook(db, broken, calibration, true)).rejects.toThrow('check constraint');
+    expect(await readBook(db)).toEqual(book);
+  });
+});

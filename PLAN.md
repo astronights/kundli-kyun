@@ -34,7 +34,7 @@ An open-source website that makes Vedic birth charts and explains every statemen
 - Vite, React, TypeScript in strict mode
 - Vitest for unit tests, Playwright for browser tests
 - `astronomy-engine` from npm
-- Static site on Vercel; GitHub Actions runs the tests
+- Static site on Vercel; GitHub Actions runs the tests and applies database migrations
 - Rules live in Neon (Postgres) and are never committed here. A read-only Vercel function serves them, and the browser evaluates them
 - No other backend, no accounts, no runtime AI
 - Anonymous usage counts through GoatCounter (see Analytics)
@@ -42,9 +42,10 @@ An open-source website that makes Vedic birth charts and explains every statemen
 ```
 src/
   engine/     pure functions, no UI imports
-  rules/      the evaluator, rule schema and database table definition, no rules
+  rules/      the evaluator, and rule schema, no rules
   content/    descriptions, en first, hi later
   ui/         components, match page, solo page
+migrations/   database tables, applied by GitHub Actions on main
 tests/
 tools/
 docs/         method.md, adding-a-rule.md

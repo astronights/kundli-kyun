@@ -1,0 +1,784 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Rules file",
+  "description": "Themes and the rules that score them. Lists in a condition mean any one of the entries.",
+  "type": "object",
+  "properties": {
+    "themes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/theme"
+      }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    }
+  },
+  "required": [
+    "themes",
+    "rules"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "planet": {
+      "enum": [
+        "Su",
+        "Mo",
+        "Ma",
+        "Me",
+        "Ju",
+        "Ve",
+        "Sa",
+        "Ra",
+        "Ke"
+      ]
+    },
+    "house": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12
+    },
+    "sign": {
+      "enum": [
+        "Aries",
+        "Taurus",
+        "Gemini",
+        "Cancer",
+        "Leo",
+        "Virgo",
+        "Libra",
+        "Scorpio",
+        "Sagittarius",
+        "Capricorn",
+        "Aquarius",
+        "Pisces"
+      ]
+    },
+    "signType": {
+      "enum": [
+        "movable",
+        "fixed",
+        "dual",
+        "fire",
+        "earth",
+        "air",
+        "water"
+      ]
+    },
+    "target": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/planet"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lordOf": {
+              "$ref": "#/$defs/house"
+            }
+          },
+          "required": [
+            "lordOf"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "condition": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "planet": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/planet"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "inHouse": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/house"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "planet",
+            "inHouse"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "planet": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/planet"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "inSign": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/sign"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "planet",
+            "inSign"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "planet": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/planet"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "inSignType": {
+              "$ref": "#/$defs/signType"
+            }
+          },
+          "required": [
+            "planet",
+            "inSignType"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "planet": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/planet"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "dignity": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "exalted",
+                  "own-sign",
+                  "debilitated"
+                ]
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "planet",
+            "dignity"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "planet": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/planet"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "conjunct": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/target"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "planet",
+            "conjunct"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "planet": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/planet"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "aspects": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/target"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "planet",
+            "aspects"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "planet": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/planet"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "aspectsHouse": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/house"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "planet",
+            "aspectsHouse"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "planet": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/planet"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "influencesHouse": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/house"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "planet",
+            "influencesHouse"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lordOf": {
+              "$ref": "#/$defs/house"
+            },
+            "inHouse": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/house"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "lordOf",
+            "inHouse"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lordOf": {
+              "$ref": "#/$defs/house"
+            },
+            "inSign": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/sign"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "lordOf",
+            "inSign"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lordOf": {
+              "$ref": "#/$defs/house"
+            },
+            "inSignType": {
+              "$ref": "#/$defs/signType"
+            }
+          },
+          "required": [
+            "lordOf",
+            "inSignType"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lordOf": {
+              "$ref": "#/$defs/house"
+            },
+            "dignity": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "exalted",
+                  "own-sign",
+                  "debilitated"
+                ]
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "lordOf",
+            "dignity"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lordOf": {
+              "$ref": "#/$defs/house"
+            },
+            "conjunct": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/target"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "lordOf",
+            "conjunct"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lordOf": {
+              "$ref": "#/$defs/house"
+            },
+            "aspects": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/target"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "lordOf",
+            "aspects"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lordOf": {
+              "$ref": "#/$defs/house"
+            },
+            "aspectsHouse": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/house"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "lordOf",
+            "aspectsHouse"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lordOf": {
+              "$ref": "#/$defs/house"
+            },
+            "influencesHouse": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/house"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "lordOf",
+            "influencesHouse"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "House 1 is the ascendant",
+          "type": "object",
+          "properties": {
+            "signOnHouse": {
+              "$ref": "#/$defs/house"
+            },
+            "inSign": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/sign"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "signOnHouse",
+            "inSign"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "House 1 is the ascendant",
+          "type": "object",
+          "properties": {
+            "signOnHouse": {
+              "$ref": "#/$defs/house"
+            },
+            "inSignType": {
+              "$ref": "#/$defs/signType"
+            }
+          },
+          "required": [
+            "signOnHouse",
+            "inSignType"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "gana": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "Deva",
+                  "Manushya",
+                  "Rakshasa"
+                ]
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "gana"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "moonPhase": {
+              "enum": [
+                "waxing",
+                "waning"
+              ]
+            }
+          },
+          "required": [
+            "moonPhase"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "birthTimeKnown": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "birthTimeKnown"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "all"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "any"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "not"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "theme": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "high": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mid": {
+          "type": "string",
+          "minLength": 1
+        },
+        "low": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "high",
+        "mid",
+        "low"
+      ],
+      "additionalProperties": false
+    },
+    "rule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z]+\\.[a-z0-9-]+$",
+          "description": "The theme, a dot, then a short name"
+        },
+        "theme": {
+          "type": "string",
+          "minLength": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
+        },
+        "points": {
+          "type": "integer",
+          "not": {
+            "const": 0
+          }
+        },
+        "because": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "when": {
+                    "$ref": "#/$defs/condition"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "when",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "chapter": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "text",
+                "chapter"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "pattern": "^https?://\\S+$"
+                }
+              },
+              "required": [
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "unverified",
+            "sourced",
+            "reviewed"
+          ]
+        },
+        "reviewedBy": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "theme",
+        "when",
+        "points",
+        "because",
+        "source",
+        "status",
+        "reviewedBy"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "sourced"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "reviewed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reviewedBy": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
