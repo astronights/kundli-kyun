@@ -7,6 +7,12 @@ The rules live in Neon (Postgres). The repo holds the tables' structure, never t
 | Tables | A numbered file in `migrations/`, applied by GitHub Actions when it reaches `main` |
 | Rules | `npm run rules:push`, run by hand from a computer that has `rules.json` |
 
+## Private links
+
+The `shares` table holds matches people chose to share. Each is locked in the sender's browser (`src/share/lock.ts`), and the key is in the part of the link after `#`, which browsers never send. Nobody with the database can read one. A link stops working after 30 days, and its row is removed when the next link is made. `api/share.js` refuses new links while 50,000 are live.
+
+`src/share/shared.ts` decides what a link holds. Read the note there before adding anything, because small details about a chart can add up to a birthday.
+
 ## Changing the tables
 
 1. Add the next file, such as `migrations/0002_add_notes.sql`. Never edit one that has reached `main`: the run will refuse it.

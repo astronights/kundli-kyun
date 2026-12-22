@@ -37,7 +37,7 @@ small { font-size: 15px; }
 .two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 8px 28px; border: 0; border-radius: 26px; font: 700 18px/1.2 Mukta, sans-serif; text-decoration: none; cursor: pointer; }
 .gold { background: var(--marigold); color: var(--wine); }
-.plain { color: var(--rani); box-shadow: inset 0 0 0 2px currentColor; }
+.plain { background: none; color: var(--rani); box-shadow: inset 0 0 0 2px currentColor; }
 .notice { min-height: 60vh; display: grid; align-content: center; justify-items: start; gap: 20px; }
 
 /* Home */
@@ -91,7 +91,7 @@ small { font-size: 15px; }
 .state { font: 400 28px/1.15 var(--display); color: var(--rani); margin: 2px 0 12px; }
 .dosha p + p { margin-top: 10px; }
 .source { color: var(--dim); font-size: 15px; }
-.score .source { margin-top: 24px; }
+.score .source { margin-top: 24px; color: #ffdbe8; }
 .segmented { display: inline-flex; flex-wrap: wrap; border-radius: 26px; box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); padding: 4px; margin-top: 24px; }
 .segmented button { min-height: 44px; padding: 4px 20px; border: 0; border-radius: 22px; background: none; color: inherit; font: 500 17px Mukta, sans-serif; cursor: pointer; }
 .segmented button[aria-pressed='true'] { background: var(--rani); color: light-dark(#fff, var(--wine)); }
@@ -172,6 +172,7 @@ footer p + p { margin-top: 6px; }
 .actions { display: flex; flex-wrap: wrap; gap: 14px; }
 .couple-form .actions { margin-top: 8px; }
 .band.actions { padding-top: 0; }
+.pale + .band.actions { padding-top: clamp(40px, 6vw, 72px); }
 .privacy { color: var(--dim); font-size: 16px; margin-top: 18px; }
 .couple:focus { outline: none; }
 .unknown { max-width: 480px; margin: 20px auto 0; padding-top: 16px; border-top: 1px solid #ffffff40; font-size: 17px; line-height: 1.45; }
@@ -189,3 +190,7 @@ footer p + p { margin-top: 6px; }
 .save .actions { margin-top: 20px; }
 .save .form-status { margin-top: 12px; }
 .button:disabled { opacity: .6; cursor: default; }
+.links { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 28px; }
+.links li { padding-top: 24px; border-top: 1px solid var(--line); }
+.links p small { margin-left: 12px; color: var(--dim); }
+.links a { display: block; margin-top: 4px; overflow-wrap: anywhere; font-size: 16px; }

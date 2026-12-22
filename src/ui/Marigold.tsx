@@ -8,8 +8,9 @@ export const PETAL = (r: number) => `M88 -5.6L${r - 20} -13C${r - 6} -15 ${r + 1
 export const RUFFLES = [{ n: 20, r: 100, size: 15 }, { n: 18, r: 87, size: 15 }, { n: 16, r: 73, size: 14 }];
 const GAP = 3.2;
 
+type Petals = readonly Pick<KootaResult, 'id' | 'max' | 'points'>[];
 /** Where each of the 36 petals goes, and how much of its point was won. */
-export function layPetals(kootas: readonly KootaResult[]): { key: string; turn: string; share: number; long: boolean }[] {
+export function layPetals(kootas: Petals): { key: string; turn: string; share: number; long: boolean }[] {
   const step = (360 - kootas.length * GAP) / 36;
   let angle = -90;
   return kootas.flatMap((k) => {
@@ -22,7 +23,7 @@ export function layPetals(kootas: readonly KootaResult[]): { key: string; turn: 
 }
 
 /** The score as a flower: one petal per point, grouped by koota, filled where the point was won. */
-export function Marigold({ kootas, total }: { kootas: readonly KootaResult[]; total: number }) {
+export function Marigold({ kootas, total }: { kootas: Petals; total: number }) {
   const petals = layPetals(kootas).map(({ key, turn, share, long }, i) => (
     <g key={key} transform={`rotate(${turn})`}>
       <path className="petal-empty" d={PETAL(long ? 186 : 176)} />

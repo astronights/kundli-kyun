@@ -284,3 +284,87 @@ test.describe('the PDF', () => {
     await expect(page.getByText('The PDF is ready.')).toBeVisible();
   });
 });
+
+test.describe('a private link', () => {
+  /** Stands in for api/share.js, which has its own tests against Postgres. */
+  async function server(page: Page, rows = new Map<string, string>()) {
+    const sent: string[] = [];
+    page.on('request', (r) => sent.push(`${r.url()} ${r.postData() ?? ''} ${JSON.stringify(r.headers())}`));
+    await page.route('**/api/share*', (route) => {
+      const r = route.request();
+      const expires = new Date(Date.now() + 30 * 864e5).toISOString();
+      if (r.method() === 'POST') { const id = String(rows.size).padStart(22, 'a'); rows.set(id, r.postDataJSON().body); return route.fulfill({ status: 201, json: { id, code: 'c'.repeat(22), expires } }); }
+      if (r.method() === 'DELETE') { rows.delete(r.postDataJSON().id); return route.fulfill({ json: {} }); }
+      const body = rows.get(new URL(r.url()).searchParams.get('id')!);
+      return body ? route.fulfill({ json: { body, expires } }) : route.fulfill({ status: 404, json: {} });
+    });
+    return { rows, sent };
+  }
+  async function make(page: Page) {
+    await page.goto('/match');
+    await fill(page, 'Bride', BRIDE);
+    await fill(page, 'Groom', GROOM);
+    await submit(page);
+    await page.getByRole('button', { name: 'Make a link' }).click();
+    await expect(page.getByText('The link is ready.')).toBeVisible();
+    return (await page.getByRole('list', { name: 'Your links' }).getByRole('link').getAttribute('href'))!;
+  }
+
+  test('shows the comparison and nothing about either birth', async ({ page, browser }) => {
+    const { rows, sent } = await server(page);
+    const link = await make(page);
+    await noSidewaysScroll(page);
+    const key = link.split('.').at(-1)!;
+    for (const s of sent) for (const secret of [key, 'Asha', 'Vikram', '1996-03-14', 'Jaipur']) expect(s).not.toContain(secret);
+
+    const other = await (await browser.newContext()).newPage(); // Someone else's phone.
+    await other.route('**/api/rules', (route) => route.fulfill({ json: RULES }));
+    const reader = await server(other, rows);
+    await other.goto(link);
+    await expect(score(other)).toHaveAccessibleName(/^24\.5 out of 36/);
+    await expect(other.getByRole('heading', { level: 1 })).toHaveText('Asha and Vikram');
+    await expect(other.getByText('Asha more than Vikram')).toBeVisible();
+    await expect(other.getByText('One-sided')).toBeVisible();
+    await noSidewaysScroll(other);
+    expect(await other.locator('body').innerText()).not.toMatch(/1996|1994|Jaipur|Pune|Sagittarius|Cancer|Ashadha|Madhya|Manglik|ascendant,/);
+    for (const s of reader.sent) expect(s).not.toContain(key);
+    expect(await other.evaluate(() => localStorage.length)).toBe(0);
+    await other.context().close();
+  });
+
+  test('can be deleted, alone or with the details', async ({ page }) => {
+    const { rows } = await server(page);
+    const link = await make(page);
+    await page.reload(); // It is still listed after coming back.
+    await page.getByRole('button', { name: 'Delete link' }).click();
+    await expect(page.getByText('It no longer opens.')).toBeVisible();
+    expect(rows.size).toBe(0);
+    await page.getByRole('button', { name: 'Make a link' }).click();
+    await expect(page.getByText('The link is ready.')).toBeVisible();
+    await page.getByRole('button', { name: 'Delete details' }).click();
+    await expect.poll(() => rows.size).toBe(0);
+    await expect.poll(() => page.evaluate(() => localStorage.length)).toBe(0);
+    await page.goto(link);
+    await expect(page.getByRole('alert')).toContainText('expired or was deleted');
+  });
+
+  test('explains a link that is cut short or changed', async ({ page }) => {
+    await server(page);
+    const link = await make(page);
+    for (const bad of ['/s', link.slice(0, -5), link.slice(0, -5) + 'AAAAA']) {
+      await page.goto('/');
+      await page.goto(bad);
+      await expect(page.getByRole('alert')).toContainText('This link is not complete');
+    }
+  });
+
+  test('says so if it cannot be made', async ({ page }) => {
+    await page.route('**/api/share', (route) => route.fulfill({ status: 503, json: {} }));
+    await page.goto('/match');
+    await fill(page, 'Bride', BRIDE);
+    await fill(page, 'Groom', GROOM);
+    await submit(page);
+    await page.getByRole('button', { name: 'Make a link' }).click();
+    await expect(page.getByText('The link could not be made.')).toBeVisible();
+  });
+});

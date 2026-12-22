@@ -1,0 +1,81 @@
+import { useEffect, useState } from 'react';
+import { DOSHA_SOURCES } from '../content/en.ts';
+import { comparisonText } from '../rules/couple.ts';
+import { KOOTA_IDS, text } from '../rules/texts.ts';
+import type { RulesResponse } from '../rules/types.ts';
+import { openLink, type Opened } from '../share/links.ts';
+import { MAX, type Shared } from '../share/shared.ts';
+import { Loading, Page, Score } from './Match.tsx';
+
+const PROBLEMS = {
+  gone: 'This link has expired or was deleted. Ask the person who sent it for a new one.',
+  broken: 'This link is not complete. Ask the person who sent it to copy the whole link and send it again.',
+  failed: 'The match could not be loaded. Check your connection and try again.',
+};
+
+/** What someone sees when they open a private link. */
+export function SharedMatch() {
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let abort = new AbortController();
+    const open = () => {
+      abort.abort();
+      const mine = abort = new AbortController();
+      setOpened(null);
+      openLink(window.location.hash, mine.signal).then((o) => { if (!mine.signal.aborted) setOpened(o); });
+    };
+    open();
+    window.addEventListener('hashchange', open); // A second link pasted into the same tab.
+    return () => { abort.abort(); window.removeEventListener('hashchange', open); };
+  }, [attempt]);
+  if (!opened) return <Page><p className="band notice" role="status">Opening the match…</p></Page>;
+  if (opened.status !== 'ready') {
+    return (
+      <Page>
+        <div className="band notice" role="alert">
+          <p>{PROBLEMS[opened.status]}</p>
+          {opened.status === 'failed' ? <button type="button" className="button gold" onClick={() => setAttempt((n) => n + 1)}>Try again</button> : <a className="button gold" href="/match">Match two kundlis</a>}
+        </div>
+      </Page>
+    );
+  }
+  return <Page><Loading>{(data) => <Compared shared={opened.shared} data={data} />}</Loading></Page>;
+}
+
+function Compared({ shared, data }: { shared: Shared; data: RulesResponse }) {
+  const { names, unknown } = shared;
+  const { texts } = data;
+  const kootas = KOOTA_IDS.map((id, i) => ({ id, max: MAX[id], points: shared.points[i]! }));
+  // The rules may have changed since the link was made, so a theme that has gone is left out.
+  const differences = shared.differences.flatMap((d) => { const theme = data.themes.find((t) => t.id === d.theme); return theme ? [{ ...d, theme }] : []; });
+  return (
+    <>
+      <Score names={names} kootas={kootas} total={shared.points.reduce((a, b) => a + b, 0)} texts={texts} note="Shared with you"
+        unknown={unknown && { notes: names.flatMap((name, i) => (unknown.who[i] ? [{ name, text: '' }] : [])), low: unknown.low, high: unknown.high }} />
+      <section className="band" aria-labelledby="doshas">
+        <h2 id="doshas">Doshas</h2>
+        <p className="lead">The three checks families ask about first.</p>
+        <div className="columns three">
+          {(['Mangal', 'Nadi', 'Bhakoot'] as const).map((name, i) => (
+            <div key={name} className="dosha">
+              <h3>{name} dosha</h3><p className="state">{shared.doshas[i]}</p>
+              <p className="source">Source: <a href={DOSHA_SOURCES[name].url}>{DOSHA_SOURCES[name].text}</a></p>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="band pale" aria-labelledby="together">
+        <h2 id="together">Where you differ most</h2>
+        <p className="lead">{differences.length ? 'Biggest first, each with a question worth talking through.' : 'No theme shows a big difference.'}</p>
+        {differences.map(({ theme, kind, more }) => (
+          <div key={theme.id} className="difference">
+            <h3>{theme.name}</h3>
+            <div><p>{comparisonText(texts, theme.id, kind, more, names)}</p><p className="ask">{text(texts, `couple.${theme.id}.ask`)}</p></div>
+          </div>
+        ))}
+      </section>
+      <div className="band actions"><a className="button gold" href="/match">Match two kundlis</a></div>
+    </>
+  );
+}
