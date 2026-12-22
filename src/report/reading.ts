@@ -1,7 +1,8 @@
-import { DOSHA_SOURCES, bhakootText, mangalPair, mangalText, nadiText, unknownTimeText } from '../content/en.ts';
+import { DOSHA_SOURCES, MANGAL_STATES, bhakootText, mangalPair, mangalText, nadiText, unknownTimeText } from '../content/en.ts';
 import type { Person } from '../content/sample.ts';
+import { isAdult } from '../form/details.ts';
 import {
-  NAKSHATRAS, PLANET_NAMES, SIGNS, ashtakoot, at, castChart, dashaAt, mangalDosha, moonThroughDay, scoreRange, type Ashtakoot, type Chart,
+  NAKSHATRAS, PLANET_NAMES, SIGNS, ashtakoot, at, castChart, dashaAt, mangalDosha, moonThroughDay, scoreRange, signOf, type Ashtakoot, type Chart, type Mangal,
 } from '../engine/index.ts';
 import { compareThemes, type Comparison } from '../rules/couple.ts';
 import { readThemes, type Level, type ThemeResult } from '../rules/evaluate.ts';
@@ -34,6 +35,57 @@ export function readCouple(people: Pair<Person>, data: RulesResponse, now = Date
   };
 }
 
+export const STRONGEST = 3;
+/** Everything the one-person page and its PDF show. */
+export interface PersonReading {
+  person: Person; name: string; chart: Chart; now: number; texts: Texts;
+  themes: ThemeResult[];
+  /** Up to three that stand out, in the usual order rather than by strength. */
+  strongest: ThemeResult[];
+  /** False when the birth time is not known and the Moon changed sign that day. */
+  moonCertain: boolean;
+  /** What an unknown birth time leaves open, or null. */
+  unknown: string | null;
+  /** Null for anyone under 18, along with everything else about love and marriage. */
+  mangal: Dosha | null;
+}
+
+const MARRIAGE = /marri|love|spouse|partner/i;
+/** Drops love and marriage from the themes and from lists such as "love, marriage, comfort and money". */
+function forChild(data: RulesResponse): RulesResponse {
+  const trim = (list: string): string => {
+    const kept = list.split(/, | and /).filter((x) => !MARRIAGE.test(x));
+    return kept.length > 1 ? `${kept.slice(0, -1).join(', ')} and ${kept.at(-1)}` : kept.join('');
+  };
+  return {
+    ...data,
+    themes: data.themes.filter((t) => ![t.name, t.high, t.mid, t.low].some((x) => MARRIAGE.test(x))),
+    texts: Object.fromEntries(Object.entries(data.texts).map(([k, v]) => [k, k.startsWith('dasha.') && MARRIAGE.test(v) ? trim(v) : v])),
+  };
+}
+
+export function readPerson(person: Person, all: RulesResponse, now = Date.now()): PersonReading {
+  const adult = isAdult(person.date);
+  const data = adult ? all : forChild(all);
+  const chart = castChart(person);
+  const themes = readThemes(chart, data, data.calibration);
+  const top = new Set(themes.filter((t) => t.level === 'high').sort((a, b) => b.percentile - a.percentile).slice(0, STRONGEST));
+  const moons = person.time === null ? moonThroughDay(person) : [chart.longitude.Mo];
+  const mangal = mangalDosha(chart);
+  return {
+    person, name: person.name, chart, now, themes, texts: data.texts,
+    strongest: themes.filter((t) => top.has(t)),
+    moonCertain: new Set(moons.map(signOf)).size === 1,
+    unknown: person.time === null ? unknownTimeText(moons) : null,
+    mangal: adult ? { name: 'Mangal', state: MANGAL_STATES[mangal.level], lines: [mangalLine(person.name, mangal)], source: DOSHA_SOURCES.Mangal } : null,
+  };
+}
+
+function mangalLine(name: string, m: Mangal): { lead: string; text: string } {
+  const t = mangalText(m);
+  return { lead: `${name} ${t.level}.`, text: t.facts.join(' ') };
+}
+
 function doshas(names: Pair<string>, charts: Pair<Chart>, match: Ashtakoot): Dosha[] {
   const mangal = both(charts, mangalDosha);
   const pair = (name: 'Nadi' | 'Bhakoot', found: boolean, t: { fact: string; exceptions: string[] }): Dosha => ({
@@ -42,10 +94,7 @@ function doshas(names: Pair<string>, charts: Pair<Chart>, match: Ashtakoot): Dos
     source: DOSHA_SOURCES[name],
   });
   return [
-    { name: 'Mangal', state: mangalPair(mangal), lines: names.map((name, i) => {
-      const t = mangalText(at(mangal, i));
-      return { lead: `${name} ${t.level}.`, text: t.facts.join(' ') };
-    }), source: DOSHA_SOURCES.Mangal },
+    { name: 'Mangal', state: mangalPair(mangal), lines: names.map((name, i) => mangalLine(name, at(mangal, i))), source: DOSHA_SOURCES.Mangal },
     pair('Nadi', match.nadiDosha !== null, nadiText(match)),
     pair('Bhakoot', match.bhakootDosha !== null, bhakootText(match)),
   ];
@@ -70,6 +119,7 @@ export const chartText = (c: Chart): string =>
   `${c.ascendant === null ? 'Ascendant not known' : `${at(SIGNS, c.firstSign)} ascendant`}, Moon in ${at(SIGNS, c.sign.Mo)}, born under ${at(NAKSHATRAS, c.nakshatra)}, quarter ${c.pada}.`;
 export const moonHousesText = (name: string): string => `${name}’s birth time is not known, so houses are counted from the Moon. In the reasons below, “ascendant” means the Moon sign.`;
 
+export const day = (t: number): string => new Date(t).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' });
 const month = (t: number) => new Date(t).toLocaleDateString('en', { month: 'short', year: 'numeric' });
 /** The current period and what follows. */
 export function dashaText(chart: Chart, now: number, texts: Texts): string {
@@ -81,5 +131,6 @@ export function dashaText(chart: Chart, now: number, texts: Texts): string {
     `Now in ${PLANET_NAMES[maha.planet]}, a period of ${text(texts, `dasha.${maha.planet}`)}.`,
     ...(antar.planet !== maha.planet ? [`Within it, ${PLANET_NAMES[antar.planet]} runs until ${month(antar.end)}, bringing in ${text(texts, `dasha.${antar.planet}`)}.`] : []),
     ...(next ? [`${PLANET_NAMES[next.planet]} starts in ${month(next.start)}: ${text(texts, `dasha.${next.planet}`)}.`] : []),
+    ...(chart.housesFrom === 'moon' ? ['Without a birth time, these dates can be several years out.'] : []),
   ].join(' ');
 }

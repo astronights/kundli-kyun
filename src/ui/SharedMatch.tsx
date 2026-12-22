@@ -4,8 +4,10 @@ import { comparisonText } from '../rules/couple.ts';
 import { KOOTA_IDS, text } from '../rules/texts.ts';
 import type { RulesResponse } from '../rules/types.ts';
 import { openLink, type Opened } from '../share/links.ts';
-import { MAX, type Shared } from '../share/shared.ts';
-import { Loading, Page, Score } from './Match.tsx';
+import { MAX, type SharedCouple } from '../share/shared.ts';
+import { Score } from './Match.tsx';
+import { Loading, Page } from './sections.tsx';
+import { HighlightsPage } from './Mine.tsx';
 
 const PROBLEMS = {
   gone: 'This link has expired or was deleted. Ask the person who sent it for a new one.',
@@ -40,10 +42,10 @@ export function SharedMatch() {
       </Page>
     );
   }
-  return <Page><Loading>{(data) => <Compared shared={opened.shared} data={data} />}</Loading></Page>;
+  return <Page><Loading>{(data) => (opened.shared.kind === 'one' ? <HighlightsPage highlights={opened.shared} data={data} /> : <Compared shared={opened.shared} data={data} />)}</Loading></Page>;
 }
 
-function Compared({ shared, data }: { shared: Shared; data: RulesResponse }) {
+function Compared({ shared, data }: { shared: SharedCouple; data: RulesResponse }) {
   const { names, unknown } = shared;
   const { texts } = data;
   const kootas = KOOTA_IDS.map((id, i) => ({ id, max: MAX[id], points: shared.points[i]! }));

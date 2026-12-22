@@ -194,3 +194,20 @@ footer p + p { margin-top: 6px; }
 .links li { padding-top: 24px; border-top: 1px solid var(--line); }
 .links p small { margin-left: 12px; color: var(--dim); }
 .links a { display: block; margin-top: 4px; overflow-wrap: anywhere; font-size: 16px; }
+
+/* My kundli */
+.panels.one { max-width: 560px; }
+.glance { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px clamp(32px, 6vw, 72px); margin: clamp(24px, 4vw, 44px) 0 0; text-align: center; }
+.glance dt { color: #ffdbe8; font-size: 17px; }
+.glance dd { margin: 0; font: 400 28px/1.2 var(--display); }
+.glance small { display: block; font: 400 16px/1.4 Mukta, sans-serif; color: #ffdbe8; }
+.match-with .actions { margin-top: 24px; }
+.all-periods { margin-top: 40px; }
+.all-periods h3 { font: 400 28px var(--display); margin-bottom: 8px; }
+.all-periods details { border-top: 1px solid #ffffff40; }
+.all-periods summary { min-height: 48px; padding: 10px 0; cursor: pointer; }
+.all-periods ul { list-style: none; margin: 0; padding: 0 0 14px 20px; }
+.all-periods li { padding: 3px 0; }
+.all-periods b { display: inline-block; min-width: 76px; }
+.all-periods em { margin-left: 10px; padding: 1px 10px; border-radius: 12px; background: var(--marigold); color: var(--wine); font-style: normal; font-weight: 700; font-size: 15px; }
+.home .more { display: inline-flex; align-items: center; min-height: 44px; margin-top: 10px; }

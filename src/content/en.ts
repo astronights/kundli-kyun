@@ -73,6 +73,9 @@ export function unknownTimeText(moons: readonly number[]): string {
   return changed.length ? `The ${changed.join(' and ')} changed that day.` : 'The birth star and Moon sign stayed the same all day.';
 }
 
+/** The heading for one person. */
+export const MANGAL_STATES: Record<Mangal['level'], string> = { none: 'Clear', cancelled: 'Cancelled', present: 'Present', unknown: 'Needs a birth time' };
+
 /** The couple's result. When both have it, it has no effect. */
 export function mangalPair([a, b]: [Mangal, Mangal]): string {
   if (a.level === 'unknown' || b.level === 'unknown') return 'Needs both birth times';
