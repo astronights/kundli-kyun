@@ -9,7 +9,7 @@ const book: RuleBook = {
   themes,
   rules: [
     { id: 'alpha.moon', theme: 'alpha', when: { planet: ['Mo'], inSignType: 'dual' }, points: 2, because: 'The Moon is in {sign}', source: null, status: 'unverified', reviewedBy: null },
-    { id: 'beta.lord', theme: 'beta', when: { lordOf: 1, inHouse: [1, 2, 3, 4, 5, 6] }, points: 1, because: 'The 1st lord, {planet}, is in the {house} house', source: null, status: 'unverified', reviewedBy: null },
+    { id: 'beta.lord', theme: 'beta', when: { lordOf: 1, inHouse: [1, 2, 3, 4, 5, 6] }, points: 1, because: 'The 1st lord, {planet}, is in the {house} house', source: { text: 'Invented Text', chapter: '1.2' }, status: 'sourced', reviewedBy: null },
   ],
   texts: Object.fromEntries(requiredTexts(themes).map((k) => [k, k.endsWith('.one') ? '{A} more than {B}' : `text ${k}`])),
 };

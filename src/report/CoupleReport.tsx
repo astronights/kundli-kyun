@@ -9,7 +9,7 @@ import rozha from '@fontsource/rozha-one/files/rozha-one-latin-400-normal.woff?u
 import rozhaExt from '@fontsource/rozha-one/files/rozha-one-latin-ext-400-normal.woff?url';
 import rozhaHindi from '@fontsource/rozha-one/files/rozha-one-devanagari-400-normal.woff?url';
 import type { ReactNode } from 'react';
-import { KOOTA_NAMES, kootaValues, verdict } from '../content/en.ts';
+import { KOOTA_NAMES, KOOTA_SOURCE, kootaValues, verdict } from '../content/en.ts';
 import type { Person } from '../content/sample.ts';
 import { NAKSHATRAS, PLANETS, PLANET_NAMES, SIGNS, at, dignity, nakshatraOf, type Chart } from '../engine/index.ts';
 import type { ThemeResult } from '../rules/evaluate.ts';
@@ -157,11 +157,13 @@ function CoupleReport({ reading, details }: { reading: Reading; details: boolean
             );
           })}
         </View>
+        <Text style={[s.dim, { marginTop: 6 }]}>{KOOTA_SOURCE.before}{KOOTA_SOURCE.name}{KOOTA_SOURCE.after}</Text>
 
         <Section title="Doshas" pageBreak first={reading.doshas.map((d) => (
             <View key={d.name} style={s.line} wrap={false}>
               <View style={s.between}><Text style={s.h3}>{d.name} dosha</Text><Text style={[s.bold, { color: RANI }]}>{d.state}</Text></View>
               {d.lines.map((l, i) => <Text key={i}>{l.lead && <Text style={s.bold}>{l.lead} </Text>}{l.text}</Text>)}
+              <Text style={s.dim}>Source: {d.source.text}</Text>
             </View>
           ))} />
 

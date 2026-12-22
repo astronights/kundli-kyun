@@ -1,4 +1,4 @@
-import { bhakootText, mangalPair, mangalText, nadiText, unknownTimeText } from '../content/en.ts';
+import { DOSHA_SOURCES, bhakootText, mangalPair, mangalText, nadiText, unknownTimeText } from '../content/en.ts';
 import type { Person } from '../content/sample.ts';
 import {
   NAKSHATRAS, PLANET_NAMES, SIGNS, ashtakoot, at, castChart, dashaAt, mangalDosha, moonThroughDay, scoreRange, type Ashtakoot, type Chart,
@@ -13,7 +13,7 @@ export type Pair<T> = [T, T];
 export const both = <T, U>([a, b]: Pair<T>, f: (x: T) => U): Pair<U> => [f(a), f(b)];
 
 export interface Unknown { notes: { name: string; text: string }[]; low: number; high: number }
-export interface Dosha { name: string; state: string; lines: { lead?: string; text: string }[] }
+export interface Dosha { name: string; state: string; lines: { lead?: string; text: string }[]; source: { text: string; url: string } }
 export interface Reading {
   people: Pair<Person>; names: Pair<string>; charts: Pair<Chart>; match: Ashtakoot; doshas: Dosha[]; themes: Pair<ThemeResult[]>;
   comparisons: Comparison[]; now: number; unknown: Unknown | null; texts: Texts;
@@ -36,15 +36,16 @@ export function readCouple(people: Pair<Person>, data: RulesResponse, now = Date
 
 function doshas(names: Pair<string>, charts: Pair<Chart>, match: Ashtakoot): Dosha[] {
   const mangal = both(charts, mangalDosha);
-  const pair = (name: string, found: boolean, t: { fact: string; exceptions: string[] }): Dosha => ({
+  const pair = (name: 'Nadi' | 'Bhakoot', found: boolean, t: { fact: string; exceptions: string[] }): Dosha => ({
     name, state: !found ? 'Clear' : t.exceptions.length ? 'Present, with an exception' : 'Present',
-    lines: [{ text: [t.fact, ...(found ? (t.exceptions.length ? t.exceptions : ['No standard exception applies.']) : [])].join(' ') }],
+    lines: [{ text: [t.fact, ...(found ? (t.exceptions.length ? t.exceptions : ['No exception applies.']) : [])].join(' ') }],
+    source: DOSHA_SOURCES[name],
   });
   return [
     { name: 'Mangal', state: mangalPair(mangal), lines: names.map((name, i) => {
-      const t = mangalText(at(charts, i), at(mangal, i));
-      return { lead: `${name} is ${t.level}.`, text: [t.fact, ...t.exceptions].join(' ') };
-    }) },
+      const t = mangalText(at(mangal, i));
+      return { lead: `${name} ${t.level}.`, text: t.facts.join(' ') };
+    }), source: DOSHA_SOURCES.Mangal },
     pair('Nadi', match.nadiDosha !== null, nadiText(match)),
     pair('Bhakoot', match.bhakootDosha !== null, bhakootText(match)),
   ];
@@ -54,8 +55,12 @@ export const points = (n: number): string => String(n % 1 ? n.toFixed(1) : n);
 export const signed = (n: number): string => (n > 0 ? `+${n}` : `−${-n}`);
 export const LEVELS: Record<Level, string> = { low: 'Light', mid: 'Moderate', high: 'Strong' };
 export const DIGNITIES = { exalted: 'exalted', debilitated: 'debilitated', 'own-sign': 'own sign' };
-const STATUS: Record<Rule['status'], string> = { unverified: 'Unverified', sourced: 'Sourced', reviewed: 'Reviewed' };
-export const ruleStatus = (r: Pick<Rule, 'status' | 'reviewedBy'>): string => STATUS[r.status] + (r.status === 'reviewed' && r.reviewedBy ? ` by ${r.reviewedBy}` : '');
+/** A rule counts as sourced only when we have opened a text and found it there. */
+export function ruleStatus({ status, source, reviewedBy }: Pick<Rule, 'status' | 'source' | 'reviewedBy'>): string {
+  if (status === 'reviewed') return reviewedBy ? `Reviewed by ${reviewedBy}` : 'Reviewed';
+  if (status === 'unverified') return 'Modern interpretation';
+  return source && 'text' in source ? `Source: ${source.text} ${source.chapter}` : 'Sourced';
+}
 export const degrees = (longitude: number): string => { const d = longitude % 30; return `${Math.floor(d)}° ${String(Math.floor((d % 1) * 60)).padStart(2, '0')}'`; };
 
 export const rangeText = (u: Unknown): string => (u.low === u.high
