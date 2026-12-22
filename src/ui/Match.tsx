@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { kootaValues, KOOTA_NAMES, KOOTA_SOURCE, verdict } from '../content/en.ts';
 import { SAMPLE, type Person } from '../content/sample.ts';
-import { NAKSHATRAS, PLANETS, PLANET_NAMES, SIGNS, at, dashaAt, dignity, nakshatraOf, type Ashtakoot, type Chart } from '../engine/index.ts';
+import { NAKSHATRAS, PLANETS, PLANET_NAMES, SIGNS, at, dashaAt, dignity, nakshatraOf, type Chart, type KootaResult } from '../engine/index.ts';
 import { deleteCouple, loadCouple, saveCouple } from '../form/storage.ts';
+import { deleteLink, loadLinks } from '../share/links.ts';
 import {
   DIGNITIES, LEVELS, chartText, dashaText, degrees, moonHousesText, points, rangeText, readCouple, signed, type Dosha as DoshaResult, type Pair, type Unknown,
 } from '../report/reading.ts';
@@ -16,10 +17,11 @@ import { KundliChart, type ChartStyle } from './KundliChart.tsx';
 import { Marigold } from './Marigold.tsx';
 import { Knot, SectionBreak } from './ornaments.tsx';
 import { SaveReport } from './SaveReport.tsx';
+import { ShareLink } from './ShareLink.tsx';
 import { useRules } from './useRules.ts';
 import { RuleStatus, Why } from './Why.tsx';
 
-function Page({ children }: { children: ReactNode }) {
+export function Page({ children }: { children: ReactNode }) {
   return <><header className="bar"><a href="/">Kundli Kyun</a></header><main>{children}</main><Footer /></>;
 }
 
@@ -39,7 +41,8 @@ export function Match() {
     // Only the first view needs recording; go() records the rest.
   }, []);
   const go = (next: boolean) => { window.history.pushState({ editing: next }, ''); setEditing(next); window.scrollTo(0, 0); };
-  const remove = () => { deleteCouple(); setSaved(null); setEditing(true); window.scrollTo(0, 0); };
+  /** Links go too. One that cannot be deleted now stays listed, and expires by itself. */
+  const remove = () => { deleteCouple(); void Promise.allSettled(loadLinks().map(deleteLink)); setSaved(null); setEditing(true); window.scrollTo(0, 0); };
   if (saved === null || editing) {
     return (
       <Page>
@@ -61,6 +64,10 @@ export function Match() {
 interface View { people: Pair<Person>; actions: ReactNode; note?: string }
 
 function Loaded(view: View) {
+  return <Loading>{(data) => <Results {...view} data={data} />}</Loading>;
+}
+
+export function Loading({ children }: { children: (data: RulesResponse) => ReactNode }) {
   const rules = useRules();
   if (rules.status === 'loading') return <p className="band notice" role="status">Reading the charts…</p>;
   if (rules.status === 'failed') {
@@ -71,7 +78,7 @@ function Loaded(view: View) {
       </div>
     );
   }
-  return <Results {...view} data={rules.data} />;
+  return children(rules.data);
 }
 
 function Results({ people, data, actions, note }: View & { data: RulesResponse }) {
@@ -79,20 +86,22 @@ function Results({ people, data, actions, note }: View & { data: RulesResponse }
   const { names, charts, match, themes, comparisons, now, unknown } = reading;
   return (
     <>
-      <Score names={names} match={match} texts={data.texts} note={note} unknown={unknown} />
+      <Score names={names} kootas={match.kootas.map((k) => ({ ...k, values: kootaValues(k) }))} total={match.total} texts={data.texts} note={note} unknown={unknown} />
       <Doshas doshas={reading.doshas} />
       <Themes names={names} themes={themes} charts={charts} />
       <SectionBreak />
       <Differences names={names} comparisons={comparisons} />
       <Dashas names={names} charts={charts} now={now} texts={data.texts} />
       <Charts names={names} charts={charts} />
+      {!note && <ShareLink reading={reading} />}
       <SaveReport people={people} data={data} />
       <div className="band actions">{actions}</div>
     </>
   );
 }
 
-function Score({ names, match, texts, note, unknown }: { names: Pair<string>; match: Ashtakoot; texts: Texts; note?: string; unknown: Unknown | null }) {
+interface KootaRow { id: KootaResult['id']; max: number; points: number; values?: [string, string] }
+export function Score({ names, kootas, total, texts, note, unknown }: { names: Pair<string>; kootas: KootaRow[]; total: number; texts: Texts; note?: string; unknown: Unknown | null }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
@@ -101,8 +110,8 @@ function Score({ names, match, texts, note, unknown }: { names: Pair<string>; ma
       {note && <p className="sample">{note}</p>}
       <div className="score-grid">
         <div>
-          <Marigold kootas={match.kootas} total={match.total} />
-          <p className="verdict">{verdict(match.total)}</p>
+          <Marigold kootas={kootas} total={total} />
+          <p className="verdict">{verdict(total)}</p>
           {unknown && (
             <div className="unknown">
               {unknown.notes.map((n, i) => <p key={i}><strong>{n.name}’s birth time is not known.</strong> {n.text}</p>)}
@@ -111,16 +120,13 @@ function Score({ names, match, texts, note, unknown }: { names: Pair<string>; ma
           )}
         </div>
         <ol className="kootas">
-          {match.kootas.map((k) => {
-            const [bride, groom] = kootaValues(k);
-            return (
-              <li key={k.id}>
+          {kootas.map((k) => (
+            <li key={k.id}>
                 <div className="koota"><h2>{KOOTA_NAMES[k.id]}<small>{text(texts, `koota.${k.id}.title`)}</small></h2><b>{points(k.points)}<span> of {k.max}</span></b></div>
                 <p>{text(texts, `koota.${k.id}.about`)}</p>
-                <p className="values">{bride === groom ? `Both: ${bride}` : `${names[0]}: ${bride} · ${names[1]}: ${groom}`}</p>
+                {k.values && <p className="values">{k.values[0] === k.values[1] ? `Both: ${k.values[0]}` : `${names[0]}: ${k.values[0]} · ${names[1]}: ${k.values[1]}`}</p>}
               </li>
-            );
-          })}
+          ))}
         </ol>
       </div>
       <p className="source">{KOOTA_SOURCE.before}<a href={KOOTA_SOURCE.url}>{KOOTA_SOURCE.name}</a>{KOOTA_SOURCE.after}</p>

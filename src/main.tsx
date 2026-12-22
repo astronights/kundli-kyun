@@ -7,7 +7,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Home } from './ui/Home.tsx';
 import { Match, Sample } from './ui/Match.tsx';
+import { SharedMatch } from './ui/SharedMatch.tsx';
 
-const PAGES: Record<string, () => React.JSX.Element> = { '/match': Match, '/sample': Sample };
+const PAGES: Record<string, () => React.JSX.Element> = { '/match': Match, '/sample': Sample, '/s': SharedMatch };
 const Page = PAGES[window.location.pathname.replace(/\/+$/, '')] ?? Home;
 createRoot(document.getElementById('root')!).render(<StrictMode><Page /></StrictMode>);
