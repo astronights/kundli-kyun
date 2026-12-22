@@ -12,13 +12,19 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm test",
-    "accuracy": "node tools/accuracy/make-charts.ts && python3 tools/accuracy/compare_swisseph.py"
+    "accuracy": "node tools/accuracy/make-charts.ts && python3 tools/accuracy/compare_swisseph.py",
+    "rules:push": "node --env-file-if-exists=.env tools/rules/push.ts",
+    "rules:pull": "node --env-file-if-exists=.env tools/rules/pull.ts",
+    "db:migrate": "node --env-file-if-exists=.env tools/db/migrate.ts"
   },
   "dependencies": {
     "astronomy-engine": "2.1.19"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "ajv": "^8.20.0",
+    "pg": "^8.23.1",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }

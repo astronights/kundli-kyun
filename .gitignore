@@ -7,3 +7,9 @@ starter/site/astronomy.js
 charts.json
 # The rules live in Neon, not in this repo
 starter/site/readings.js
+
+# Database password, and the private copy of the rules
+.env
+.env.*
+/rules.json
+/rules.*.json
