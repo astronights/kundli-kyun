@@ -1,13 +1,15 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { bhakootText, kootaValues, KOOTA_NAMES, mangalPair, mangalText, nadiText, verdict } from '../content/en.ts';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { bhakootText, kootaValues, KOOTA_NAMES, mangalPair, mangalText, nadiText, unknownTimeText, verdict } from '../content/en.ts';
 import { SAMPLE, type Person } from '../content/sample.ts';
 import {
-  NAKSHATRAS, PLANETS, PLANET_NAMES, SIGNS, ashtakoot, at, castChart, dashaAt, dignity, mangalDosha, nakshatraOf, type Ashtakoot, type Chart,
+  NAKSHATRAS, PLANETS, PLANET_NAMES, SIGNS, ashtakoot, at, castChart, dashaAt, dignity, mangalDosha, moonThroughDay, nakshatraOf, scoreRange, type Ashtakoot, type Chart,
 } from '../engine/index.ts';
+import { deleteCouple, loadCouple, saveCouple } from '../form/storage.ts';
 import { compareThemes, type Comparison } from '../rules/couple.ts';
 import { readThemes, type Level, type ThemeResult } from '../rules/evaluate.ts';
 import { text } from '../rules/texts.ts';
 import type { RulesResponse, Texts } from '../rules/types.ts';
+import { CoupleForm } from './CoupleForm.tsx';
 import { Footer } from './Footer.tsx';
 import { KundliChart, type ChartStyle } from './KundliChart.tsx';
 import { Marigold, points } from './Marigold.tsx';
@@ -18,59 +20,110 @@ import { RuleStatus, Why } from './Why.tsx';
 type Pair<T> = [T, T];
 const both = <T, U>([a, b]: Pair<T>, f: (x: T) => U): Pair<U> => [f(a), f(b)];
 
+function Page({ children }: { children: ReactNode }) {
+  return <><header className="bar"><a href="/">Kundli Kyun</a></header><main>{children}</main><Footer /></>;
+}
+
+export function Sample() {
+  return <Page><Loaded people={SAMPLE} actions={<a className="button gold" href="/match">Match two kundlis</a>} note="A sample couple" /></Page>;
+}
+
+/** The form, then the results. Moving between them adds a history entry but never changes the address. */
 export function Match() {
-  const rules = useRules();
+  const [saved, setSaved] = useState(loadCouple);
+  const [editing, setEditing] = useState(saved === null);
+  useEffect(() => {
+    window.history.replaceState({ editing }, '');
+    const back = (e: PopStateEvent) => setEditing((e.state as { editing?: boolean } | null)?.editing ?? true);
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+    // Only the first view needs recording; go() records the rest.
+  }, []);
+  const go = (next: boolean) => { window.history.pushState({ editing: next }, ''); setEditing(next); window.scrollTo(0, 0); };
+  const remove = () => { deleteCouple(); setSaved(null); setEditing(true); window.scrollTo(0, 0); };
+  if (saved === null || editing) {
+    return (
+      <Page>
+        <CoupleForm initial={saved?.form ?? null} onDelete={saved ? remove : null}
+          onDone={(couple) => { saveCouple(couple.form); setSaved(couple); go(false); }} />
+      </Page>
+    );
+  }
   return (
-    <>
-      <header className="bar"><a href="/">Kundli Kyun</a></header>
-      <main>
-        {rules.status === 'loading' && <p className="band notice" role="status">Reading the charts…</p>}
-        {rules.status === 'failed' && (
-          <div className="band notice" role="alert">
-            <p>The rules could not be loaded. Check your connection and try again.</p>
-            <button type="button" className="button gold" onClick={rules.retry}>Try again</button>
-          </div>
-        )}
-        {rules.status === 'ready' && <Results people={SAMPLE} data={rules.data} />}
-      </main>
-      <Footer />
-    </>
+    <Page>
+      <Loaded people={saved.people} actions={<>
+        <button type="button" className="button gold" onClick={() => go(true)}>Edit details</button>
+        <button type="button" className="button plain" onClick={remove}>Delete details</button>
+      </>} />
+    </Page>
   );
 }
 
-function Results({ people, data }: { people: Pair<Person>; data: RulesResponse }) {
-  const { charts, match, themes, comparisons, now } = useMemo(() => {
+interface View { people: Pair<Person>; actions: ReactNode; note?: string }
+
+function Loaded(view: View) {
+  const rules = useRules();
+  if (rules.status === 'loading') return <p className="band notice" role="status">Reading the charts…</p>;
+  if (rules.status === 'failed') {
+    return (
+      <div className="band notice" role="alert">
+        <p>The rules could not be loaded. Check your connection and try again.</p>
+        <button type="button" className="button gold" onClick={rules.retry}>Try again</button>
+      </div>
+    );
+  }
+  return <Results {...view} data={rules.data} />;
+}
+
+interface Unknown { notes: { name: string; text: string }[]; low: number; high: number }
+
+function Results({ people, data, actions, note }: View & { data: RulesResponse }) {
+  const { charts, match, themes, comparisons, now, unknown } = useMemo(() => {
     const charts = both(people, castChart);
     const themes = both(charts, (c) => readThemes(c, data, data.calibration));
+    const moons = both(people, (p) => (p.time === null ? moonThroughDay(p) : [castChart(p).longitude.Mo]));
+    const notes = people.flatMap((p, i) => (p.time === null ? [{ name: p.name, text: unknownTimeText(at(moons, i)) }] : []));
     return {
       charts, themes, now: Date.now(),
       match: ashtakoot(charts[0].longitude.Mo, charts[1].longitude.Mo),
       comparisons: compareThemes(...themes, [people[0].name, people[1].name], data.texts),
+      unknown: notes.length ? { notes, ...scoreRange(...moons) } : null,
     };
   }, [people, data]);
   const names = both(people, (p) => p.name);
   return (
     <>
-      <Score names={names} match={match} texts={data.texts} />
+      <Score names={names} match={match} texts={data.texts} note={note} unknown={unknown} />
       <Doshas names={names} charts={charts} match={match} />
-      <Themes names={names} themes={themes} />
+      <Themes names={names} themes={themes} charts={charts} />
       <SectionBreak />
       <Differences names={names} comparisons={comparisons} />
       <Dashas names={names} charts={charts} now={now} texts={data.texts} />
       <Charts names={names} charts={charts} />
+      <div className="band actions">{actions}</div>
     </>
   );
 }
 
-function Score({ names, match, texts }: { names: Pair<string>; match: Ashtakoot; texts: Texts }) {
+function Score({ names, match, texts, note, unknown }: { names: Pair<string>; match: Ashtakoot; texts: Texts; note?: string; unknown: Unknown | null }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
     <section className="score band">
-      <h1 className="couple"><span>{names[0]}</span><Knot /><span className="visually-hidden"> and </span><span>{names[1]}</span></h1>
-      <p className="sample">A sample couple</p>
+      <h1 className="couple" ref={heading} tabIndex={-1}><span>{names[0]}</span><Knot /><span className="visually-hidden"> and </span><span>{names[1]}</span></h1>
+      {note && <p className="sample">{note}</p>}
       <div className="score-grid">
         <div>
           <Marigold kootas={match.kootas} total={match.total} />
           <p className="verdict">{verdict(match.total)}</p>
+          {unknown && (
+            <div className="unknown">
+              {unknown.notes.map((n, i) => <p key={i}><strong>{n.name}’s birth time is not known.</strong> {n.text}</p>)}
+              <p>{unknown.low === unknown.high
+                ? 'The score is the same whatever the birth time.'
+                : `This score is for noon. Depending on the birth time, it falls between ${points(unknown.low)} and ${points(unknown.high)}.`}</p>
+            </div>
+          )}
         </div>
         <ol className="kootas">
           {match.kootas.map((k) => {
@@ -126,15 +179,17 @@ function Segmented<T extends string>({ label, options, value, onChange }: { labe
   );
 }
 
-function Themes({ names, themes }: { names: Pair<string>; themes: Pair<ThemeResult[]> }) {
+function Themes({ names, themes, charts }: { names: Pair<string>; themes: Pair<ThemeResult[]>; charts: Pair<Chart> }) {
   const [who, setWho] = useState<'0' | '1'>('0');
+  const index = Number(who) as 0 | 1;
   return (
     <section className="band pale" aria-labelledby="themes">
       <h2 id="themes">Each person</h2>
       <p className="lead">Bars show how strong a theme is next to 6,000 random birth charts.</p>
       <Segmented label="Person" options={[['0', names[0]], ['1', names[1]]]} value={who} onChange={setWho} />
+      {charts[index].housesFrom === 'moon' && <p className="aside">{names[index]}’s birth time is not known, so houses are counted from the Moon. In the reasons below, “ascendant” means the Moon sign.</p>}
       <div className="columns three themes">
-        {themes[Number(who) as 0 | 1].map((t) => (
+        {themes[index].map((t) => (
           <div key={t.theme.id}>
             <h3>{t.theme.name}<span>{LEVELS[t.level]}</span></h3>
             <div className="meter" role="img" aria-label={`Stronger than ${t.percentile}% of charts`}><i style={{ width: `${t.percentile}%` }} /></div>

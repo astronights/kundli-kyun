@@ -13,3 +13,7 @@ starter/site/readings.js
 .env.*
 /rules.json
 /rules.*.json
+
+# Browser tests
+test-results/
+playwright-report/

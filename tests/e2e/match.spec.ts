@@ -1,0 +1,170 @@
+import { expect, test, type Page } from '@playwright/test';
+import { RULES, moonDay } from './fixture.ts';
+
+test.beforeEach(({ page }) => page.route('**/api/rules', (route) => route.fulfill({ json: RULES })));
+
+const person = (page: Page, role: 'Bride' | 'Groom') => page.getByRole('group', { name: role });
+async function fill(page: Page, role: 'Bride' | 'Groom', d: { name?: string; date?: string; time?: string | null; place?: string }) {
+  const p = person(page, role);
+  if (d.name) await p.getByLabel('Name', { exact: true }).fill(d.name);
+  if (d.date) await p.getByLabel('Birth date').fill(d.date);
+  if (d.time === null) await p.getByLabel('Birth time not known').check();
+  else if (d.time) await p.getByLabel('Birth time', { exact: true }).fill(d.time);
+  if (d.place) await p.getByLabel('Birth place').fill(d.place);
+}
+const BRIDE = { name: 'Asha', date: '1996-03-14', time: '07:25', place: 'Jaipur' };
+const GROOM = { name: 'Vikram', date: '1994-07-09', time: '21:10', place: 'Pune' };
+const submit = (page: Page) => page.getByRole('button', { name: 'Match kundlis' }).click();
+const score = (page: Page) => page.getByRole('img', { name: /out of 36/ });
+const noSidewaysScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+
+test('a normal match, from the home page', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Match two kundlis' }).click();
+  await fill(page, 'Bride', BRIDE);
+  await fill(page, 'Groom', GROOM);
+  await noSidewaysScroll(page);
+  await submit(page);
+  await expect(score(page)).toHaveAccessibleName(/^24\.5 out of 36/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Asha and Vikram');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.getByText('Pisces ascendant, Moon in Sagittarius')).toBeVisible();
+  await noSidewaysScroll(page);
+  await page.locator('summary', { hasText: 'Why: Theme alpha' }).click();
+  await expect(page.getByText('The Moon is in Sagittarius.')).toBeVisible();
+  await expect(page.getByText('Asha more than Vikram')).toBeVisible();
+});
+
+test('details are remembered, can be edited, and can be deleted', async ({ page }) => {
+  await page.goto('/match');
+  await fill(page, 'Bride', BRIDE);
+  await fill(page, 'Groom', GROOM);
+  await submit(page);
+  await expect(score(page)).toBeVisible();
+  await page.reload();
+  await expect(score(page)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit details' }).click();
+  await expect(person(page, 'Bride').getByLabel('Birth place')).toHaveValue('Jaipur');
+  await page.goBack();
+  await expect(score(page)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Delete details' }).click();
+  await expect(person(page, 'Bride').getByLabel('Name', { exact: true })).toHaveValue('');
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Match kundlis' })).toBeVisible();
+});
+
+test('the back button returns from the results to the form', async ({ page }) => {
+  await page.goto('/match');
+  await fill(page, 'Bride', BRIDE);
+  await fill(page, 'Groom', GROOM);
+  await submit(page);
+  await expect(score(page)).toBeVisible();
+  await page.goBack();
+  await expect(person(page, 'Groom').getByLabel('Name', { exact: true })).toHaveValue('Vikram');
+});
+
+test('an unknown birth time on a day the Moon moved on', async ({ page }) => {
+  await page.goto('/match');
+  await fill(page, 'Bride', { ...BRIDE, date: moonDay(true), time: null });
+  await fill(page, 'Groom', GROOM);
+  await expect(person(page, 'Bride').getByLabel('Birth time', { exact: true })).toBeDisabled();
+  await submit(page);
+  await expect(page.getByText(/Asha’s birth time is not known\. The .* changed that day\./)).toBeVisible();
+  await expect(page.getByText(/This score is for noon|The score is the same whatever/)).toBeVisible();
+  await expect(page.getByText('Ascendant not known, Moon in')).toBeVisible();
+  await expect(page.getByText('“ascendant” means the Moon sign')).toBeVisible();
+});
+
+test('an unknown birth time on a day the Moon stayed put', async ({ page }) => {
+  await page.goto('/match');
+  await fill(page, 'Bride', BRIDE);
+  await fill(page, 'Groom', { ...GROOM, date: moonDay(false), time: null });
+  await submit(page);
+  await expect(page.getByText('The birth star and Moon sign stayed the same all day.')).toBeVisible();
+});
+
+test('an unlisted city', async ({ page }) => {
+  await page.goto('/match');
+  await fill(page, 'Bride', { ...BRIDE, place: 'Somewhere near Jaipur' });
+  await fill(page, 'Groom', GROOM);
+  const bride = person(page, 'Bride');
+  await bride.getByLabel('Latitude').fill('26.91');
+  await bride.getByLabel('Longitude').fill('75.79');
+  await bride.getByLabel('Time zone').selectOption('Asia/Kolkata');
+  await submit(page);
+  await expect(score(page)).toHaveAccessibleName(/^24\.5 out of 36/);
+  await expect(page.getByText('Pisces ascendant, Moon in Sagittarius')).toBeVisible();
+});
+
+test('the button works straight after typing an unlisted city', async ({ page }) => {
+  await page.goto('/match');
+  await fill(page, 'Bride', BRIDE);
+  // "Del" could still become Delhi, so the extra fields only appear once the person leaves the field.
+  for (const place of ['Alwar', 'Del']) {
+    await fill(page, 'Groom', { ...GROOM, place });
+    await submit(page);
+    await expect(person(page, 'Groom').getByLabel('Latitude')).toBeFocused();
+    await expect(page.getByText('2 things need fixing above.')).toBeVisible();
+  }
+});
+
+test.describe('form errors', () => {
+  const thisYear = new Date().getFullYear();
+  const cases: [string, Parameters<typeof fill>[2] & { latitude?: string; longitude?: string }, string, string][] = [
+    ['no date', { ...BRIDE, date: '' }, 'Birth date', 'Add the birth date.'],
+    ['a date before 1900', { ...BRIDE, date: '1899-12-31' }, 'Birth date', 'Dates before 1900 are not supported.'],
+    ['a date in the future', { ...BRIDE, date: `${thisYear + 1}-01-01` }, 'Birth date', 'This date is in the future.'],
+    ['someone under 18', { ...BRIDE, date: `${thisYear - 10}-01-01` }, 'Birth date', 'Both people must be 18 or older.'],
+    ['no time', { ...BRIDE, time: '' }, 'Birth time', 'Add the birth time, or tick'],
+    ['no place', { ...BRIDE, place: '' }, 'Birth place', 'Add the birth place.'],
+    ['a latitude that is not a number', { ...BRIDE, place: 'Xyz', latitude: 'north', longitude: '20' }, 'Latitude', 'Enter the latitude as a number'],
+    ['a latitude beyond 66°', { ...BRIDE, place: 'Tromsø', latitude: '69.6', longitude: '18.9' }, 'Latitude', 'Places beyond 66° north or south are not supported.'],
+    ['a longitude out of range', { ...BRIDE, place: 'Xyz', latitude: '20', longitude: '200' }, 'Longitude', 'Enter the longitude as a number'],
+  ];
+  for (const [name, bride, label, message] of cases) {
+    test(name, async ({ page }) => {
+      await page.goto('/match');
+      await fill(page, 'Bride', bride);
+      await fill(page, 'Groom', GROOM);
+      const p = person(page, 'Bride');
+      if (bride.latitude) await p.getByLabel('Latitude').fill(bride.latitude);
+      if (bride.longitude) await p.getByLabel('Longitude').fill(bride.longitude);
+      await submit(page);
+      const input = p.getByLabel(label, { exact: true });
+      await expect(input).toBeFocused();
+      await expect(input).toHaveAccessibleDescription(new RegExp(message.replace('.', '\\.')));
+      await expect(page.getByText('One thing needs fixing above.')).toBeVisible();
+      await expect(score(page)).toHaveCount(0);
+    });
+  }
+});
+
+test('nothing typed is sent anywhere or put in the address', async ({ page }) => {
+  const sent: string[] = [];
+  page.on('request', (r) => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''} ${JSON.stringify(r.headers())}`));
+  await page.goto('/match');
+  await fill(page, 'Bride', { ...BRIDE, name: 'Qwertyname' });
+  await fill(page, 'Groom', GROOM);
+  await submit(page);
+  await expect(score(page)).toBeVisible();
+  expect(new URL(page.url()).pathname + new URL(page.url()).search + new URL(page.url()).hash).toBe('/match');
+  expect(sent.length).toBeGreaterThan(0);
+  for (const s of sent) {
+    expect(s).toMatch(/^GET (http:\/\/localhost:4173|data:)/);
+    expect(s).not.toMatch(/Qwertyname|Vikram|1996|1994|07:25|21:10|Jaipur|Pune|26\.91|75\.79/);
+  }
+});
+
+test('the rules failing to load can be retried', async ({ page }) => {
+  await page.unroute('**/api/rules');
+  let fail = true;
+  await page.route('**/api/rules', (route) => (fail ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: RULES })));
+  await page.goto('/sample');
+  await expect(page.getByRole('alert')).toContainText('The rules could not be loaded');
+  fail = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(score(page)).toHaveAccessibleName(/^24\.5/);
+});

@@ -122,6 +122,12 @@ export interface Ashtakoot {
   nadiDosha: NadiDosha | null;
 }
 
+/** Lowest and highest total over every pairing of possible Moon positions. */
+export function scoreRange(brideMoons: readonly number[], groomMoons: readonly number[]): { low: number; high: number } {
+  const totals = brideMoons.flatMap((b) => groomMoons.map((g) => ashtakoot(b, g).total));
+  return { low: Math.min(...totals), high: Math.max(...totals) };
+}
+
 /** Sidereal Moon longitudes in degrees, bride first. */
 export function ashtakoot(brideMoon: number, groomMoon: number): Ashtakoot {
   const person = (moon: number) => {

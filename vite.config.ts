@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Connect, type Plugin } from 'vite';
+import type { Connect, Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
 import { calibrate } from './src/rules/calibrate.ts';
 import { validate } from './tools/rules/validate.ts';
 
@@ -29,4 +30,4 @@ function localRules(): Plugin {
   };
 }
 
-export default defineConfig({ plugins: [react(), localRules()] });
+export default defineConfig({ plugins: [react(), localRules()], test: { include: ['tests/**/*.test.ts'] } });
