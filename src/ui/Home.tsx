@@ -11,8 +11,7 @@ export function Home() {
         <p className="hindi" lang="hi">कुंडली क्यूँ?</p>
         <p className="pitch">Kundli matching that tells you why.</p>
         <div className="modes">
-          <a className="button gold" href="/match">Match two kundlis</a>
-          <a className="button plain" href="/kundli">See my kundli</a>
+          <a className="button gold" href="/match">See a sample match</a>
         </div>
         <section className="example" aria-labelledby="example">
           <h2 id="example">Every answer shows its reason</h2>
