@@ -21,6 +21,9 @@ export const today = (): string => iso(new Date());
 /** Someone born on this date turned 18 on `on`. */
 export const latestAdultBirth = (on: string): string => `${String(Number(on.slice(0, 4)) - ADULT).padStart(4, '0')}${on.slice(4)}`;
 
+/** Used when the name of the one person is left empty. */
+export const ME = 'This kundli';
+
 /** What choosing a place from the list fills in. */
 export const fromPlace = (p: Place): Partial<Details> => ({ place: p.label, listed: true, latitude: String(p.latitude), longitude: String(p.longitude), timeZone: p.timeZone });
 

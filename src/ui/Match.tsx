@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { kootaValues, KOOTA_NAMES, KOOTA_SOURCE, vashyaNote, verdict } from '../content/en.ts';
 import { SAMPLE, type Person } from '../content/sample.ts';
 import { at, type KootaResult } from '../engine/index.ts';
-import { deleteCouple, loadCouple, saveCouple, takeDraft, type Couple } from '../form/storage.ts';
+import type { Details } from '../form/details.ts';
+import { takeDraft } from '../form/draft.ts';
 import { fileName, printable } from '../report/names.ts';
 import { points, rangeText, rolesText, readCouple, type Dosha as DoshaResult, type Pair, type Unknown } from '../report/reading.ts';
 import type { Comparison } from '../rules/couple.ts';
 import { text } from '../rules/texts.ts';
 import type { RulesResponse, Texts } from '../rules/types.ts';
-import { deleteLinks } from '../share/links.ts';
 import { toShared } from '../share/shared.ts';
 import { DetailsForm } from './DetailsForm.tsx';
 import { Marigold } from './Marigold.tsx';
@@ -22,27 +22,22 @@ export function Sample() {
   return <Page><Loaded people={SAMPLE} actions={<a className="button gold" href="/match">Match two kundlis</a>} note="A sample couple" /></Page>;
 }
 
-const STORE = {
-  load: () => { const draft = takeDraft(); return { saved: draft ? null : loadCouple(), draft }; },
-  save: (c: Couple) => saveCouple(c.form),
-  remove: () => { deleteCouple(); void deleteLinks(2); },
-};
-
 export function Match() {
-  const { saved, draft, editing, go, done, remove } = useForm(STORE);
-  if (saved === null || editing) {
+  const [draft] = useState(takeDraft);
+  const { entered, editing, edit, done } = useForm<{ form: Details[]; people: Pair<Person> }>();
+  if (entered === null || editing) {
     return (
       <Page>
-        <DetailsForm title="Two kundlis, one match" button="Match kundlis" roles={['Bride', 'Groom']} adults initial={saved?.form ?? draft}
-          onDelete={saved ? remove : null} onDone={(form, [bride, groom]) => done({ form: form as Couple['form'], people: [bride!, groom!] })} />
+        <DetailsForm title="Two kundlis, one match" button="Match kundlis" roles={['Bride', 'Groom']} adults initial={entered?.form ?? draft}
+          onDone={(form, [bride, groom]) => done({ form, people: [bride!, groom!] })} />
       </Page>
     );
   }
   return (
     <Page>
-      <Loaded people={saved.people} actions={<>
-        <button type="button" className="button gold" onClick={() => go(true)}>Edit details</button>
-        <button type="button" className="button plain" onClick={remove}>Delete details</button>
+      <Loaded people={entered.people} actions={<>
+        <button type="button" className="button gold" onClick={edit}>Edit details</button>
+        <a className="button plain" href="/match">New match</a>
       </>} />
     </Page>
   );

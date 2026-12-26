@@ -1,19 +1,28 @@
-/** Makes, opens and deletes private links, and remembers in this browser the ones made here. */
+/** Makes, opens and deletes private links. This browser keeps only what it needs to delete the ones made here. */
 import { lock, unlock } from './lock.ts';
 import { readShared, type Shared } from './shared.ts';
 
-const KEY = 'kundli-kyun:links:1';
-export interface Link { id: string; key: string; code: string; expires: string; names: readonly string[] }
+const KEY = 'kundli-kyun:links:2';
+/** Kept the whole link and the names. */
+const OLD_KEY = 'kundli-kyun:links:1';
+/** Enough to delete a link, but not to open it or tell whose it is. */
+interface Ticket { id: string; code: string; expires: string }
+export interface Link extends Ticket { key: string; names: readonly string[] }
 
-export function loadLinks(): Link[] {
+function loadTickets(): Ticket[] {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-    return Array.isArray(saved) ? (saved as Link[]).filter((l) => l && l.id && l.key && l.code && Array.isArray(l.names) && Date.parse(l.expires) > Date.now()) : [];
+    const kept = [KEY, OLD_KEY].flatMap((k) => { const v: unknown = JSON.parse(localStorage.getItem(k) ?? '[]'); return Array.isArray(v) ? (v as Ticket[]) : []; });
+    return kept.filter((t) => t && t.id && t.code && Date.parse(t.expires) > Date.now()).map(({ id, code, expires }) => ({ id, code, expires }));
   } catch { return []; }
 }
-function saveLinks(links: Link[]): void {
-  try { if (links.length) localStorage.setItem(KEY, JSON.stringify(links)); else localStorage.removeItem(KEY); } catch { /* not remembered */ }
+function saveTickets(tickets: Ticket[]): void {
+  try {
+    if (tickets.length) localStorage.setItem(KEY, JSON.stringify(tickets)); else localStorage.removeItem(KEY);
+    localStorage.removeItem(OLD_KEY);
+  } catch { /* the link can only be deleted before this page closes */ }
 }
+/** Drops expired tickets, and the names and keys that earlier versions kept. */
+export const tidyLinks = (): void => saveTickets(loadTickets());
 
 export const address = (l: Pick<Link, 'id' | 'key'>): string => `${window.location.origin}/s#${l.id}.${l.key}`;
 
@@ -28,18 +37,15 @@ export async function makeLink(shared: Shared): Promise<Link> {
   const { id, code, expires } = await call('POST', { body });
   if (!id || !code || !expires) throw new Error('Private link: incomplete reply');
   const link = { id, key, code, expires, names: shared.kind === 'one' ? [shared.name] : shared.names };
-  saveLinks([link, ...loadLinks()]);
+  saveTickets([{ id, code, expires }, ...loadTickets()]);
   return link;
 }
-export async function deleteLink({ id, code }: Link): Promise<void> {
+export async function deleteLink({ id, code }: Pick<Ticket, 'id' | 'code'>): Promise<void> {
   await call('DELETE', { id, code });
-  saveLinks(loadLinks().filter((l) => l.id !== id));
+  saveTickets(loadTickets().filter((t) => t.id !== id));
 }
-
-/** Deletes the links made for one person or for couples. One that cannot be deleted now stays listed, and expires by itself. */
-export const deleteLinks = async (people: 1 | 2): Promise<void> => {
-  for (const l of loadLinks().filter((l) => l.names.length === people)) await deleteLink(l).catch(() => { /* still listed */ });
-};
+/** The ticket for the link in the address, if it was made in this browser. */
+export const ticketFor = (fragment: string): Ticket | null => loadTickets().find((t) => fragment.startsWith(`#${t.id}.`)) ?? null;
 
 export type Opened = { status: 'ready'; shared: Shared; expires: string } | { status: 'gone' | 'broken' | 'failed' };
 export async function openLink(fragment: string, signal: AbortSignal): Promise<Opened> {
