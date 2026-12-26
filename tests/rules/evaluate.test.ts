@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { castChart } from '../../src/engine/index.ts';
-import { hits, match, ordinal, readThemes } from '../../src/rules/evaluate.ts';
+import { compareThemes } from '../../src/rules/couple.ts';
+import { hits, match, ordinal, readThemes, type ThemeResult } from '../../src/rules/evaluate.ts';
 import type { Condition, Rule } from '../../src/rules/types.ts';
 
 /** The sample bride. The first test states the facts the others rely on. */
@@ -66,6 +67,32 @@ it('turns a score into a percentile and level', () => {
   const read = (shares: Record<string, number>) => readThemes(chart, book, { full: { test: shares }, moon: {} })[0]!;
   expect(read({ 0: 0.6, 2: 0.4 })).toMatchObject({ score: 2, percentile: 80, level: 'high', text: 'high text' });
   expect(read({ 2: 1 })).toMatchObject({ percentile: 50, level: 'mid' });
-  expect(read({ 2: 0.1, 3: 0.9 })).toMatchObject({ percentile: 5, level: 'low' });
   expect(read({ 0: 1 })).toMatchObject({ percentile: 98 });
+  // Few births score lower, but the reasons still point up, so it is not called low.
+  expect(read({ 2: 0.1, 3: 0.9 })).toMatchObject({ percentile: 5, level: 'mid' });
+  book.rules = [rule({ gana: ['Manushya'] }, 'x', -2)];
+  expect(read({ [-2]: 0.1, 0: 0.9 })).toMatchObject({ percentile: 5, level: 'low', text: 'low text' });
+  // One verse is not enough for a claim, even when it is rare.
+  book.rules = [rule({ gana: ['Manushya'] }, 'x', 1)];
+  expect(read({ 0: 0.9, 1: 0.1 })).toMatchObject({ percentile: 95, level: 'mid' });
+});
+
+it('claims nothing when no rule is true, however few births score as low', () => {
+  const theme = { id: 'test', name: 'Test', high: 'h', mid: 'm', low: 'l' };
+  const book = { themes: [theme], rules: [rule({ gana: ['Deva'] }, 'x', 2)], texts: {} };
+  expect(readThemes(chart, book, { full: { test: { 0: 0.1, 2: 0.9 } }, moon: {} })[0]).toMatchObject({ level: 'none', hits: [], text: 'Our texts say nothing about this for this chart.' });
+});
+
+describe('comparing two people', () => {
+  const theme = { id: 'test', name: 'Test', high: 'h', mid: 'm', low: 'l' };
+  const person = (score: number, percentile: number, level: ThemeResult['level']): ThemeResult[] => [{ theme, score, percentile, level, text: '', hits: [], rulesChecked: 1 }];
+  const texts = Object.fromEntries(['one', 'both', 'neither', 'ask'].map((k) => [`couple.test.${k}`, k === 'one' ? '{A} over {B}' : k]));
+  const kind = (a: ThemeResult[], b: ThemeResult[]) => { const c = compareThemes(a, b, ['A1', 'B1'], texts)[0]!; return [c.kind, c.text]; };
+  it('needs something about both, and more than one verse between them', () => {
+    expect(kind(person(-1, 5, 'low'), person(1, 80, 'high'))).toEqual(['one', 'B1 over A1']);
+    expect(kind(person(0, 30, 'mid'), person(1, 80, 'high'))[0]).toBe('close');
+    expect(kind(person(0, 30, 'none'), person(3, 98, 'high'))[0]).toBe('unclear');
+    expect(kind(person(1, 80, 'high'), person(2, 95, 'high'))[0]).toBe('both');
+    expect(kind(person(-1, 5, 'low'), person(-1, 5, 'low'))[0]).toBe('neither');
+  });
 });

@@ -12,8 +12,9 @@ export function Home() {
         <p className="pitch">Kundli matching that tells you why.</p>
         <div className="modes">
           <a className="button gold" href="/match">Match two kundlis</a>
-          <a className="button plain" href="/sample">See a sample</a>
+          <a className="button plain" href="/kundli">See one kundli</a>
         </div>
+        <a className="more" href="/sample">See a sample match</a>
         <section className="example" aria-labelledby="example">
           <h2 id="example">Every answer shows its reason</h2>
           <div className="statement">

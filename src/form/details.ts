@@ -1,3 +1,4 @@
+import type { Place } from '../places/search.ts';
 import type { Person } from '../content/sample.ts';
 import { MAX_LATITUDE } from '../engine/index.ts';
 
@@ -20,6 +21,11 @@ export const today = (): string => iso(new Date());
 /** Someone born on this date turned 18 on `on`. */
 export const latestAdultBirth = (on: string): string => `${String(Number(on.slice(0, 4)) - ADULT).padStart(4, '0')}${on.slice(4)}`;
 
+/** What choosing a place from the list fills in. */
+export const fromPlace = (p: Place): Partial<Details> => ({ place: p.label, listed: true, latitude: String(p.latitude), longitude: String(p.longitude), timeZone: p.timeZone });
+
+export const isAdult = (birthDate: string, on = today()): boolean => birthDate <= latestAdultBirth(on);
+
 /** A plain decimal number within ±limit, or null. */
 function coordinate(typed: string, limit: number): number | null {
   const value = /^\s*[-+−]?\d+(\.\d+)?\s*$/.test(typed) ? Number(typed.replace('−', '-')) : NaN;
@@ -27,13 +33,13 @@ function coordinate(typed: string, limit: number): number | null {
 }
 const isDate = (s: string) => /^\d{4}-\d\d-\d\d$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
 
-export function check(d: Details, fallbackName: string, on = today()): { person: Person } | { errors: Errors } {
+export function check(d: Details, fallbackName: string, on = today(), adults = true): { person: Person } | { errors: Errors } {
   const errors: Errors = {};
   if (!d.date) errors.date = 'Add the birth date.';
   else if (!isDate(d.date)) errors.date = 'This date does not exist. Check the day and month.';
   else if (d.date < EARLIEST) errors.date = 'Dates before 1900 are not supported.';
   else if (d.date > on) errors.date = 'This date is in the future.';
-  else if (d.date > latestAdultBirth(on)) errors.date = 'Matching is for adults. Both people must be 18 or older.';
+  else if (adults && d.date > latestAdultBirth(on)) errors.date = 'Matching is for adults. Both people must be 18 or older.';
 
   if (!d.timeUnknown && !/^([01]\d|2[0-3]):[0-5]\d/.test(d.time)) errors.time = 'Add the birth time, or tick “Birth time not known”.';
 

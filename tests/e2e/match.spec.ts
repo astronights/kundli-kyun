@@ -20,6 +20,28 @@ const submit = (page: Page) => page.getByRole('button', { name: 'Match kundlis' 
 const score = (page: Page) => page.getByRole('img', { name: /out of 36/ });
 const noSidewaysScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
+async function download(page: Page) {
+  await page.getByRole('button', { name: 'Make the PDF' }).click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download the PDF' }).click()]);
+  const pdf = await getDocument({ data: new Uint8Array(await readFile(await file.path())), verbosity: 0 }).promise;
+  const pages = await Promise.all(Array.from({ length: pdf.numPages }, async (_, i) => (await (await pdf.getPage(i + 1)).getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join(' ')));
+  return { name: file.suggestedFilename(), pages, text: pages.join('\n'), title: ((await pdf.getMetadata()).info as { Title: string }).Title };
+}
+/** Stands in for api/share.js, which has its own tests against Postgres. */
+async function server(page: Page, rows = new Map<string, string>()) {
+  const sent: string[] = [];
+  page.on('request', (r) => sent.push(`${r.url()} ${r.postData() ?? ''} ${JSON.stringify(r.headers())}`));
+  await page.route('**/api/share*', (route) => {
+    const r = route.request();
+    const expires = new Date(Date.now() + 30 * 864e5).toISOString();
+    if (r.method() === 'POST') { const id = String(rows.size).padStart(22, 'a'); rows.set(id, r.postDataJSON().body); return route.fulfill({ status: 201, json: { id, code: 'c'.repeat(22), expires } }); }
+    if (r.method() === 'DELETE') { rows.delete(r.postDataJSON().id); return route.fulfill({ json: {} }); }
+    const body = rows.get(new URL(r.url()).searchParams.get('id')!);
+    return body ? route.fulfill({ json: { body, expires } }) : route.fulfill({ status: 404, json: {} });
+  });
+  return { rows, sent };
+}
+
 test('a normal match, from the home page', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: 'Match two kundlis' }).click();
@@ -35,6 +57,7 @@ test('a normal match, from the home page', async ({ page }) => {
   await page.locator('summary', { hasText: 'Why: Theme alpha' }).click();
   await expect(page.getByText('The Moon is in Sagittarius.')).toBeVisible();
   await expect(page.getByText('Asha more than Vikram')).toBeVisible();
+  await expect(page.getByText('Bride: Asha · Groom: Vikram')).toBeVisible();
 });
 
 test('details are remembered, can be edited, and can be deleted', async ({ page }) => {
@@ -144,6 +167,19 @@ test('a place typed before the list arrives', async ({ page }) => {
   await expect(person(page, 'Bride').getByLabel('Birth place')).toHaveValue('Jaipur, Rajasthan, India');
 });
 
+test('the button pressed before the list arrives', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route('**/places-*.txt', async (route) => { await held; await route.continue(); });
+  await page.goto('/match');
+  await fill(page, 'Bride', BRIDE);
+  await fill(page, 'Groom', GROOM);
+  await submit(page);
+  await expect(page.getByText('Looking up the birth place…')).toBeVisible();
+  release();
+  await expect(score(page)).toHaveAccessibleName(/^24\.5 out of 36/);
+});
+
 test('a position can be typed if the list cannot be loaded', async ({ page }) => {
   await page.route('**/places-*.txt', (route) => route.abort());
   await page.goto('/match');
@@ -229,14 +265,6 @@ test.describe('the PDF', () => {
     await submit(page);
     await expect(score(page)).toBeVisible();
   }
-  async function download(page: Page) {
-    await page.getByRole('button', { name: 'Make the PDF' }).click();
-    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download the PDF' }).click()]);
-    const pdf = await getDocument({ data: new Uint8Array(await readFile(await file.path())), verbosity: 0 }).promise;
-    const pages = await Promise.all(Array.from({ length: pdf.numPages }, async (_, i) => (await (await pdf.getPage(i + 1)).getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join(' ')));
-    return { name: file.suggestedFilename(), pages, text: pages.join('\n'), title: ((await pdf.getMetadata()).info as { Title: string }).Title };
-  }
-
   test('has the results but no birth details unless asked', async ({ page }) => {
     await results(page);
     const { name, pages, text, title } = await download(page);
@@ -286,20 +314,6 @@ test.describe('the PDF', () => {
 });
 
 test.describe('a private link', () => {
-  /** Stands in for api/share.js, which has its own tests against Postgres. */
-  async function server(page: Page, rows = new Map<string, string>()) {
-    const sent: string[] = [];
-    page.on('request', (r) => sent.push(`${r.url()} ${r.postData() ?? ''} ${JSON.stringify(r.headers())}`));
-    await page.route('**/api/share*', (route) => {
-      const r = route.request();
-      const expires = new Date(Date.now() + 30 * 864e5).toISOString();
-      if (r.method() === 'POST') { const id = String(rows.size).padStart(22, 'a'); rows.set(id, r.postDataJSON().body); return route.fulfill({ status: 201, json: { id, code: 'c'.repeat(22), expires } }); }
-      if (r.method() === 'DELETE') { rows.delete(r.postDataJSON().id); return route.fulfill({ json: {} }); }
-      const body = rows.get(new URL(r.url()).searchParams.get('id')!);
-      return body ? route.fulfill({ json: { body, expires } }) : route.fulfill({ status: 404, json: {} });
-    });
-    return { rows, sent };
-  }
   async function make(page: Page) {
     await page.goto('/match');
     await fill(page, 'Bride', BRIDE);
@@ -366,5 +380,103 @@ test.describe('a private link', () => {
     await submit(page);
     await page.getByRole('button', { name: 'Make a link' }).click();
     await expect(page.getByText('The link could not be made.')).toBeVisible();
+  });
+});
+
+test.describe('one kundli', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' }); // Where 07:25 in Jaipur is still the day before.
+  async function mine(page: Page, d: { date?: string; time?: string | null } = {}) {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'See one kundli' }).click();
+    const p = page.getByRole('group', { name: 'Birth details' });
+    await p.getByLabel('Name', { exact: true }).fill('Asha');
+    await p.getByLabel('Birth date').fill(d.date ?? BRIDE.date);
+    if (d.time === null) await p.getByLabel('Birth time not known').check();
+    else await p.getByLabel('Birth time', { exact: true }).fill(BRIDE.time);
+    await p.getByLabel('Birth place').fill('Jaipur');
+    await page.getByRole('option', { name: 'Jaipur' }).first().click();
+    await noSidewaysScroll(page);
+    await page.getByRole('button', { name: 'See the kundli' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Asha');
+  }
+
+  test('shows the chart, themes, Mangal and every period', async ({ page }) => {
+    await mine(page);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    const glance = page.locator('.glance');
+    for (const words of ['Pisces', 'Sagittarius', 'Purva Ashadha', 'until']) await expect(glance).toContainText(words);
+    await expect(page.getByText('alpha high').first()).toBeVisible();
+    await expect(page.getByText(/^Asha is (not )?Manglik/)).toBeVisible();
+    await expect(page.locator('.all-periods > details')).toHaveCount(9);
+    await expect(page.locator('.all-periods summary').first()).toContainText('Mar 14, 1996 to');
+    await expect(page.locator('.all-periods > details > summary em')).toHaveCount(1);
+    await noSidewaysScroll(page);
+    await page.reload();
+    await expect(glance).toBeVisible();
+    await page.getByRole('button', { name: 'Edit details' }).click();
+    await expect(page.getByLabel('Birth place')).toHaveValue('Jaipur, Rajasthan, India');
+    await page.goBack();
+    await page.getByRole('button', { name: 'Delete details' }).click();
+    await expect(page.getByRole('button', { name: 'See the kundli' })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  });
+
+  test('with no birth time says what is missing', async ({ page }) => {
+    await mine(page, { time: null });
+    await expect(page.getByText('Needs a birth time', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('these dates can be several years out')).toBeVisible();
+  });
+
+  test('of a child leaves out marriage and the link', async ({ page }) => {
+    await mine(page, { date: `${new Date().getFullYear() - 10}-01-01` });
+    await expect(page.getByRole('heading', { name: 'Birth charts' })).toBeVisible();
+    for (const name of ['Mangal dosha', 'Match with someone', 'Share a private link']) await expect(page.getByRole('heading', { name })).toHaveCount(0);
+  });
+
+  test('carries over to a match, on either side', async ({ page }) => {
+    await mine(page);
+    for (const [link, role, other] of [['Match as the groom', 'Groom', 'Bride'], ['Match as the bride', 'Bride', 'Groom']] as const) {
+      await page.goto('/kundli');
+      await page.getByRole('link', { name: link }).click();
+      await expect(person(page, role).getByLabel('Name', { exact: true })).toHaveValue('Asha');
+      await expect(person(page, role).getByLabel('Birth place')).toHaveValue('Jaipur, Rajasthan, India');
+      await expect(person(page, other).getByLabel('Name', { exact: true })).toHaveValue('');
+      expect(new URL(page.url()).search).toBe('');
+    }
+    await fill(page, 'Groom', GROOM);
+    await submit(page);
+    await expect(score(page)).toHaveAccessibleName(/^24\.5 out of 36/);
+  });
+
+  test('its link shows the highlights and nothing about the birth', async ({ page, browser }) => {
+    const { rows, sent } = await server(page);
+    await mine(page);
+    await page.getByRole('button', { name: 'Make a link' }).click();
+    await expect(page.getByText('The link is ready.')).toBeVisible();
+    const link = (await page.getByRole('list', { name: 'Your links' }).getByRole('link').getAttribute('href'))!;
+    for (const s of sent) for (const secret of [link.split('.').at(-1)!, 'Asha', '1996-03-14', 'Jaipur']) expect(s).not.toContain(secret);
+    const other = await (await browser.newContext()).newPage();
+    await other.route('**/api/rules', (route) => route.fulfill({ json: RULES }));
+    await server(other, rows);
+    await other.goto(link);
+    await expect(other.getByRole('heading', { level: 1 })).toHaveText('Asha');
+    await expect(other.getByText('Sagittarius')).toBeVisible();
+    await expect(other.getByText('alpha high')).toBeVisible();
+    await noSidewaysScroll(other);
+    expect(await other.locator('body').innerText()).not.toMatch(/1996|Jaipur|Pisces|Ashadha|Manglik|until/);
+    await other.context().close();
+    await page.getByRole('button', { name: 'Delete details' }).click();
+    await expect.poll(() => rows.size).toBe(0);
+  });
+
+  test('its PDF has only the highlights unless the full kundli is asked for', async ({ page }) => {
+    await mine(page);
+    const short = await download(page);
+    expect(short.name).toBe('Kundli - Asha.pdf');
+    for (const words of ['Asha', 'Sagittarius', 'alpha high']) expect(short.text).toContain(words);
+    expect(short.text).not.toMatch(/1996|07:25|Jaipur|26\.91|Pisces|Ashadha|Navamsa|Manglik|Mercury/);
+    await page.getByLabel('Make the full kundli').check();
+    const full = await download(page);
+    for (const words of ['14 March 1996', '07:25', 'Jaipur', 'Pisces ascendant', 'Navamsa', 'Mangal dosha', '(now)', 'The Moon is in Sagittarius']) expect(full.text).toContain(words);
   });
 });

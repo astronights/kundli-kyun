@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE } from '../../src/content/sample.ts';
-import { readCouple } from '../../src/report/reading.ts';
+import { readCouple, readPerson } from '../../src/report/reading.ts';
 import { lock, unlock } from '../../src/share/lock.ts';
-import { readShared, toShared } from '../../src/share/shared.ts';
+import { canLink, readShared, toHighlights, toShared } from '../../src/share/shared.ts';
 import { RULES } from '../e2e/fixture.ts';
 
 const shared = toShared(readCouple(SAMPLE, RULES));
@@ -26,6 +26,44 @@ describe('what a private link holds', () => {
     for (const bad of [null, 'x', {}, { ...shared, v: 2 }, { ...shared, names: ['A'] }, { ...shared, names: ['A', 'x'.repeat(81)] }, { ...shared, points: [9, 1, 1, 1, 1, 1, 1, 1] },
       { ...shared, points: [1] }, { ...shared, doshas: ['Clear'] }, { ...shared, unknown: { who: [true] } }, { ...shared, unknown: undefined }, { ...shared, differences: [null] },
       { ...shared, differences: [{ theme: 'a', kind: 'x', more: 0 }] }]) expect(readShared(bad), JSON.stringify(bad)).toBeNull();
+  });
+});
+
+describe('one person’s highlights', () => {
+  const highlights = toHighlights(readPerson(SAMPLE[0], RULES));
+  it('are only the name, Moon sign and themes', () => {
+    expect(highlights).toEqual({ v: 1, kind: 'one', name: 'Ananya', moon: 8, themes: ['alpha'] });
+    expect(readShared(JSON.parse(JSON.stringify(highlights)))).toEqual(highlights);
+  });
+  it('leave out a Moon sign that changed on a day with no birth time', () => {
+    const moons = Array.from({ length: 10 }, (_, i) => toHighlights(readPerson({ ...SAMPLE[0], date: `1996-03-${10 + i}`, time: null }, RULES)).moon);
+    expect(moons).toContain(null);
+    expect(moons.some((m) => m !== null)).toBe(true);
+  });
+  it('are refused if any part is wrong', () => {
+    for (const bad of [{ v: 2 }, { name: '' }, { moon: 12 }, { moon: 1.5 }, { moon: undefined }, { themes: ['a', 'b', 'c', 'd'] }, { themes: [1] }, { themes: null }])
+      expect(readShared({ ...highlights, ...bad }), JSON.stringify(bad)).toBeNull();
+  });
+});
+
+describe('someone under 18', () => {
+  const child = { ...SAMPLE[0], date: `${new Date().getFullYear() - 10}-01-01` };
+  const rules = structuredClone(RULES);
+  rules.themes[1]!.low = 'Prefers a partner’s company.';
+  rules.rules[0]!.because = 'Fond of their spouse';
+  rules.texts['dasha.Ve'] = 'love, marriage, comfort and money';
+  it('sees nothing about love or marriage, and gets no link', () => {
+    const r = readPerson(child, rules);
+    expect(canLink(child)).toBe(false);
+    expect(r.mangal).toBeNull();
+    expect(r.texts['dasha.Ve']).toBe('comfort and money');
+    expect(r.themes.map((t) => t.theme.id)).toEqual(['alpha']);
+    expect(JSON.stringify(r.themes)).not.toMatch(/spouse|partner/i);
+  });
+  it('is only for children', () => {
+    expect(canLink(SAMPLE[0])).toBe(true);
+    expect(readPerson(SAMPLE[0], rules).mangal).not.toBeNull();
+    expect(readPerson(SAMPLE[0], rules).themes).toHaveLength(2);
   });
 });
 

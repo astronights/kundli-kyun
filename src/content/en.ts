@@ -17,6 +17,17 @@ export function kootaValues(k: KootaResult): [string, string] {
   return [k.bride, k.groom];
 }
 
+/**
+ * Some published Vashya tables give 0, not 1, when one Moon sign is Leo (Vanachara) and the other is Jalachara.
+ * We know this only from search results and have no text for either table. See docs/sources.md.
+ */
+export function vashyaNote(kootas: readonly { id: KootaResult['id']; points: number }[], signs: readonly (string | undefined)[], total: number): string | null {
+  const points = kootas.find((k) => k.id === 'vashya')!.points;
+  if (!(signs.includes('Vanachara') && signs.includes('Jalachara'))) return null;
+  const other = total - points;
+  return `Tables disagree here. Some give 0, which would make the total ${other}${total >= 18 && other < 18 ? ', just below the usual minimum of 18' : ''}.`;
+}
+
 export function verdict(total: number): string {
   if (total >= 33) return 'An exceptionally high traditional score.';
   if (total >= 25) return 'A strong match by the traditional score.';
@@ -44,14 +55,15 @@ export function nadiText(match: Ashtakoot): { fact: string; exceptions: string[]
   return { fact: `Both have ${match.nadiDosha.nadi} nadi.`, exceptions: match.nadiDosha.exceptions.map((e) => NADI_EXCEPTIONS[e]) };
 }
 
-const REFERENCES: Record<MangalReference, string> = { ascendant: 'the ascendant', moon: 'the Moon', venus: 'Venus' };
+const REFERENCES: Record<MangalReference, string> = { moon: 'the Moon', venus: 'Venus' };
 const MANGAL_LEVELS: Record<Mangal['level'], string> = {
   none: 'is not Manglik', cancelled: 'is Manglik, with an exception', present: 'is Manglik', unknown: 'needs a birth time for this check',
 };
 const list = (items: string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items.join(''));
 export function mangalText(m: Mangal): { level: string; facts: string[] } {
   const fact = m.level === 'unknown' ? 'It is counted from the ascendant.'
-    : m.house === null ? 'Mars is not in the 4th, 7th, 8th or 12th house.' : `Mars is in the ${ordinal(m.house)} house.`;
+    : m.house === null ? 'Mars is not in the 1st, 2nd, 4th, 7th, 8th or 12th house.'
+    : `Mars is in the ${ordinal(m.house)} house${m.inText ? '' : ', which most families count although our text does not list it'}.`;
   return {
     level: MANGAL_LEVELS[m.level],
     facts: [
@@ -73,6 +85,9 @@ export function unknownTimeText(moons: readonly number[]): string {
   return changed.length ? `The ${changed.join(' and ')} changed that day.` : 'The birth star and Moon sign stayed the same all day.';
 }
 
+/** The heading for one person. */
+export const MANGAL_STATES: Record<Mangal['level'], string> = { none: 'Clear', cancelled: 'Cancelled', present: 'Present', unknown: 'Needs a birth time' };
+
 /** The couple's result. When both have it, it has no effect. */
 export function mangalPair([a, b]: [Mangal, Mangal]): string {
   if (a.level === 'unknown' || b.level === 'unknown') return 'Needs both birth times';
@@ -84,7 +99,7 @@ export function mangalPair([a, b]: [Mangal, Mangal]): string {
 const NARADA = 'https://www.wisdomlib.org/hinduism/book/narada-purana-english/d/doc1597834.html';
 /** Only texts we have opened and found the rule in. See docs/sources.md. */
 export const DOSHA_SOURCES = {
-  Mangal: { text: 'Brihat Parashara Hora Shastra 80.47–49', url: 'https://archive.org/details/ParasharaHoraSastra' },
+  Mangal: { text: 'Brihat Parashara Hora Shastra 80.47–49, and common practice for the 1st and 2nd houses', url: 'https://archive.org/details/ParasharaHoraSastra' },
   Nadi: { text: 'Narada Purana I.56.497–498 and 509–510', url: NARADA },
   Bhakoot: { text: 'Narada Purana I.56.503–504', url: NARADA },
 };

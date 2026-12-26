@@ -85,7 +85,11 @@ export const hits = (c: Chart, rules: readonly Rule[]): Hit[] =>
   rules.flatMap((rule) => { const m = match(c, rule.when); return m ? [{ rule, why: explain(c, rule, m) }] : []; });
 export const score = (c: Chart, rules: readonly Rule[]): number => rules.reduce((sum, r) => sum + (match(c, r.when) ? r.points : 0), 0);
 
-export type Level = 'low' | 'mid' | 'high';
+/** 'none' when no rule is true: a chart that says nothing about a theme is not a low score. */
+export type Level = 'none' | 'low' | 'mid' | 'high';
+/** One point is one verse. A single verse is too little for a strong claim, or to say that two people differ. */
+export const VERSES = 2;
+const NOTHING = 'Our texts say nothing about this for this chart.';
 export interface ThemeResult { theme: Theme; score: number; percentile: number; level: Level; text: string; hits: Hit[]; rulesChecked: number }
 
 /** Every theme, with how its score compares with random births. */
@@ -99,7 +103,7 @@ export function readThemes(c: Chart, book: RuleBook, calibration: Calibration): 
     // Half of the births with the same score count as below.
     const below = Object.entries(shares).reduce((n, [s, share]) => n + (Number(s) < total ? share : Number(s) === total ? share / 2 : 0), 0);
     const percentile = Math.max(2, Math.min(98, Math.round(below * 100)));
-    const level: Level = percentile >= 70 ? 'high' : percentile >= 30 ? 'mid' : 'low';
-    return { theme, score: total, percentile, level, text: theme[level], hits: found, rulesChecked: rules.length };
+    const level: Level = found.length === 0 ? 'none' : total >= VERSES && percentile >= 70 ? 'high' : total <= -VERSES && percentile < 30 ? 'low' : 'mid';
+    return { theme, score: total, percentile, level, text: level === 'none' ? NOTHING : theme[level], hits: found, rulesChecked: rules.length };
   });
 }

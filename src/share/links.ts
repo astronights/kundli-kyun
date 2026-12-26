@@ -3,7 +3,7 @@ import { lock, unlock } from './lock.ts';
 import { readShared, type Shared } from './shared.ts';
 
 const KEY = 'kundli-kyun:links:1';
-export interface Link { id: string; key: string; code: string; expires: string; names: [string, string] }
+export interface Link { id: string; key: string; code: string; expires: string; names: readonly string[] }
 
 export function loadLinks(): Link[] {
   try {
@@ -27,7 +27,7 @@ export async function makeLink(shared: Shared): Promise<Link> {
   const { body, key } = await lock(shared);
   const { id, code, expires } = await call('POST', { body });
   if (!id || !code || !expires) throw new Error('Private link: incomplete reply');
-  const link = { id, key, code, expires, names: shared.names };
+  const link = { id, key, code, expires, names: shared.kind === 'one' ? [shared.name] : shared.names };
   saveLinks([link, ...loadLinks()]);
   return link;
 }
@@ -35,6 +35,11 @@ export async function deleteLink({ id, code }: Link): Promise<void> {
   await call('DELETE', { id, code });
   saveLinks(loadLinks().filter((l) => l.id !== id));
 }
+
+/** Deletes the links made for one person or for couples. One that cannot be deleted now stays listed, and expires by itself. */
+export const deleteLinks = async (people: 1 | 2): Promise<void> => {
+  for (const l of loadLinks().filter((l) => l.names.length === people)) await deleteLink(l).catch(() => { /* still listed */ });
+};
 
 export type Opened = { status: 'ready'; shared: Shared; expires: string } | { status: 'gone' | 'broken' | 'failed' };
 export async function openLink(fragment: string, signal: AbortSignal): Promise<Opened> {
