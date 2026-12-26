@@ -1,3 +1,4 @@
+import type { Place } from '../places/search.ts';
 import type { Person } from '../content/sample.ts';
 import { MAX_LATITUDE } from '../engine/index.ts';
 
@@ -19,6 +20,9 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 export const today = (): string => iso(new Date());
 /** Someone born on this date turned 18 on `on`. */
 export const latestAdultBirth = (on: string): string => `${String(Number(on.slice(0, 4)) - ADULT).padStart(4, '0')}${on.slice(4)}`;
+
+/** What choosing a place from the list fills in. */
+export const fromPlace = (p: Place): Partial<Details> => ({ place: p.label, listed: true, latitude: String(p.latitude), longitude: String(p.longitude), timeZone: p.timeZone });
 
 export const isAdult = (birthDate: string, on = today()): boolean => birthDate <= latestAdultBirth(on);
 

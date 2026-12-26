@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Person } from '../content/sample.ts';
-import { EMPTY, check, latestAdultBirth, today, type Details, type Errors } from '../form/details.ts';
+import { EMPTY, check, fromPlace, latestAdultBirth, today, type Details, type Errors } from '../form/details.ts';
 import { ME } from '../form/storage.ts';
+import { exactPlace } from '../places/search.ts';
 import { usePlaces } from '../places/usePlaces.ts';
 import { PersonFields } from './PersonFields.tsx';
 
@@ -20,12 +21,12 @@ export function DetailsForm({ title, button, roles, adults, initial, onDone, onD
   const places = failed ? null : loaded;
   const element = useRef<HTMLFormElement>(null);
 
-  // Pressed before the list of places arrived: carry on once it has, and the fields have looked up what was typed.
-  const [waiting, setWaiting] = useState<false | 'list' | 'fields'>(false);
+  // Pressed before the list of places arrived: carry on once it has.
+  const [waiting, setWaiting] = useState(false);
   useEffect(() => {
-    // The fields look themselves up in this same pass, so what they found is there by the next one.
-    if (waiting === 'list' && loaded !== null) setWaiting('fields');
-    if (waiting === 'fields') { setWaiting(false); element.current?.requestSubmit(); }
+    if (!waiting || loaded === null) return;
+    setWaiting(false);
+    element.current?.requestSubmit();
   }, [waiting, loaded]);
 
   const change = (i: number, edit: Partial<Details>) => {
@@ -34,13 +35,17 @@ export function DetailsForm({ title, button, roles, adults, initial, onDone, onD
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (loaded === null && form.some((d) => !d.listed && d.place.trim() !== '' && (d.latitude + d.longitude).trim() === '')) {
-      (document.activeElement as HTMLElement | null)?.blur(); // A field being typed in does not look itself up.
-      return setWaiting('list');
-    }
-    const checked = form.map((d, i) => check(d, roles.length > 1 ? roles[i]! : ME, undefined, adults));
+    const unplaced = (d: Details) => !d.listed && d.place.trim() !== '' && (d.latitude + d.longitude).trim() === '';
+    if (loaded === null && form.some(unplaced)) return setWaiting(true);
+    // Each field looks up what was typed, but the button can be quicker than that, so look here too.
+    const settled = form.map((d) => {
+      const place = places && unplaced(d) ? exactPlace(places, d.place) : null;
+      return place ? { ...d, ...fromPlace(place) } : d;
+    });
+    const checked = settled.map((d, i) => check(d, roles.length > 1 ? roles[i]! : ME, undefined, adults));
     const people = checked.flatMap((r) => ('person' in r ? [r.person] : []));
-    if (people.length === form.length) return onDone([...form], people);
+    if (people.length === form.length) return onDone(settled, people);
+    setForm(settled);
     setErrors(checked.map((r) => ('errors' in r ? r.errors : {})));
     // Once the messages are on the page, take the person to the first one.
     requestAnimationFrame(() => element.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());

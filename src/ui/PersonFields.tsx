@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { EARLIEST, timeZones, type Details, type Errors, type Field } from '../form/details.ts';
+import { EARLIEST, fromPlace, timeZones, type Details, type Errors, type Field } from '../form/details.ts';
 import type { Place } from '../places/search.ts';
 import { Arch } from './ornaments.tsx';
 import { PlaceField } from './PlaceField.tsx';
@@ -58,7 +58,7 @@ export function PersonFields({ role, latest, details: d, errors, places, failed,
         {field('place', 'Birth place', (p) => (
           <PlaceField {...p} failed={failed} places={places} value={d.place} listed={d.listed} positioned={!d.listed && (d.latitude + d.longitude).trim() !== ''} onFocus={() => setTyping(true)} onLeave={leavePlace}
             onType={(place) => onChange({ place, listed: false, ...(d.listed ? { latitude: '', longitude: '' } : {}) })}
-            onPick={(x: Place) => onChange({ place: x.label, listed: true, latitude: String(x.latitude), longitude: String(x.longitude), timeZone: x.timeZone })} />
+            onPick={(x: Place) => onChange(fromPlace(x))} />
         ), true)}
         {unlisted && (
           <>
