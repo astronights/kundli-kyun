@@ -185,7 +185,7 @@ Count what people use, never who they are or what they entered.
 - No verdict such as "do not marry". Low scores say where points were lost.
 - Varna is explained as a symbolic Moon-sign class, unrelated to a family's caste.
 - Match mode is for adults: require both people to be 18 or older. In solo mode, hide love and marriage for anyone under 18.
-- Birth details and results never leave the device and never appear in a URL. Saving is on-device, with a clear delete button.
+- Birth details and results never leave the device and never appear in a URL. Nothing typed is saved in the browser. Only a private link, made on request and without birth details, reopens a result.
 - State plainly that there is no scientific evidence that astrology predicts how a marriage will go.
 
 ## Phases
@@ -204,7 +204,7 @@ Load the 77 rules into Neon and build the evaluator, schema and calibration scri
 **Done when** the new evaluator gives the same scores as `starter/` on 1,000 random charts.
 
 ### 3. Match mode
-Home page, form, results and on-device saving.
+Home page, form and results.
 
 **Done when** browser tests cover a normal match, an unknown birth time, an unlisted city and each form error.
 

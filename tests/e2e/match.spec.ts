@@ -60,25 +60,33 @@ test('a normal match, from the home page', async ({ page }) => {
   await expect(page.getByText('Bride: Asha · Groom: Vikram')).toBeVisible();
 });
 
-test('details are remembered, can be edited, and can be deleted', async ({ page }) => {
+const kept = (page: Page) => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+
+test('details can be edited but are never saved', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('kundli-kyun:couple:2', '[{"name":"Old"}]'));
   await page.goto('/match');
   await fill(page, 'Bride', BRIDE);
   await fill(page, 'Groom', GROOM);
   await submit(page);
   await expect(score(page)).toBeVisible();
-  await page.reload();
-  await expect(score(page)).toBeVisible();
-
   await page.getByRole('button', { name: 'Edit details' }).click();
   await expect(person(page, 'Bride').getByLabel('Birth place')).toHaveValue('Jaipur, Rajasthan, India');
   await page.goBack();
   await expect(score(page)).toBeVisible();
+  expect(await kept(page)).toBe('[{},{}]'); // Including what an earlier version left.
 
-  await page.getByRole('button', { name: 'Delete details' }).click();
-  await expect(person(page, 'Bride').getByLabel('Name', { exact: true })).toHaveValue('');
-  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  const name = person(page, 'Bride').getByLabel('Name', { exact: true });
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Match kundlis' })).toBeVisible();
+  await expect(name).toHaveValue('');
+  await fill(page, 'Bride', BRIDE);
+  await fill(page, 'Groom', GROOM);
+  await submit(page);
+  await page.getByRole('link', { name: 'New match' }).click();
+  await expect(name).toHaveValue('');
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Match two kundlis' }).click();
+  await expect(name).toHaveValue('');
 });
 
 test('the back button returns from the results to the form', async ({ page }) => {
@@ -339,6 +347,7 @@ test.describe('a private link', () => {
     await expect(other.getByRole('heading', { level: 1 })).toHaveText('Asha and Vikram');
     await expect(other.getByText('Asha more than Vikram')).toBeVisible();
     await expect(other.getByText('One-sided')).toBeVisible();
+    await expect(other.getByRole('button', { name: 'Delete link' })).toHaveCount(0);
     await noSidewaysScroll(other);
     expect(await other.locator('body').innerText()).not.toMatch(/1996|1994|Jaipur|Pune|Sagittarius|Cancer|Ashadha|Madhya|Manglik|ascendant,/);
     for (const s of reader.sent) expect(s).not.toContain(key);
@@ -346,20 +355,50 @@ test.describe('a private link', () => {
     await other.context().close();
   });
 
-  test('can be deleted, alone or with the details', async ({ page }) => {
+  test('can be deleted, from the results or by opening it', async ({ page }) => {
     const { rows } = await server(page);
-    const link = await make(page);
-    await page.reload(); // It is still listed after coming back.
+    await make(page);
     await page.getByRole('button', { name: 'Delete link' }).click();
     await expect(page.getByText('It no longer opens.')).toBeVisible();
     expect(rows.size).toBe(0);
-    await page.getByRole('button', { name: 'Make a link' }).click();
-    await expect(page.getByText('The link is ready.')).toBeVisible();
-    await page.getByRole('button', { name: 'Delete details' }).click();
-    await expect.poll(() => rows.size).toBe(0);
-    await expect.poll(() => page.evaluate(() => localStorage.length)).toBe(0);
+    expect(await kept(page)).toBe('[{},{}]');
+
+    const link = await make(page);
+    for (const secret of ['Asha', 'Vikram', link.split('.').at(-1)!]) expect(await kept(page)).not.toContain(secret);
     await page.goto(link);
+    await expect(score(page)).toHaveAccessibleName(/^24\.5 out of 36/);
+    await noSidewaysScroll(page);
+    await page.getByRole('button', { name: 'Delete link' }).click();
     await expect(page.getByRole('alert')).toContainText('expired or was deleted');
+    expect(rows.size).toBe(0);
+    expect(await kept(page)).toBe('[{},{}]');
+  });
+
+  test('the same two people again get a new report and a new link', async ({ page }) => {
+    const { rows } = await server(page);
+    const first = await make(page);
+    await page.getByRole('button', { name: 'Edit details' }).click();
+    await submit(page);
+    await expect(score(page)).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Your links' })).toHaveCount(0);
+    const second = await make(page);
+    expect(second).not.toBe(first);
+    expect(rows.size).toBe(2);
+  });
+
+  test('made by an earlier version can still be deleted, without its name or key', async ({ page }) => {
+    const { rows } = await server(page);
+    const link = await make(page);
+    await page.evaluate((key) => {
+      const [t] = JSON.parse(localStorage.getItem('kundli-kyun:links:2')!);
+      localStorage.clear();
+      localStorage.setItem('kundli-kyun:links:1', JSON.stringify([{ ...t, key, names: ['Asha', 'Vikram'] }]));
+    }, link.split('.').at(-1)!);
+    await page.goto('/');
+    for (const secret of ['Asha', link.split('.').at(-1)!]) expect(await kept(page)).not.toContain(secret);
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Delete link' }).click();
+    await expect.poll(() => rows.size).toBe(0);
   });
 
   test('explains a link that is cut short or changed', async ({ page }) => {
@@ -411,14 +450,13 @@ test.describe('one kundli', () => {
     await expect(page.locator('.all-periods summary').first()).toContainText('Mar 14, 1996 to');
     await expect(page.locator('.all-periods > details > summary em')).toHaveCount(1);
     await noSidewaysScroll(page);
-    await page.reload();
-    await expect(glance).toBeVisible();
     await page.getByRole('button', { name: 'Edit details' }).click();
     await expect(page.getByLabel('Birth place')).toHaveValue('Jaipur, Rajasthan, India');
     await page.goBack();
-    await page.getByRole('button', { name: 'Delete details' }).click();
-    await expect(page.getByRole('button', { name: 'See the kundli' })).toBeVisible();
-    expect(await page.evaluate(() => localStorage.length)).toBe(0);
+    await expect(glance).toBeVisible();
+    expect(await kept(page)).toBe('[{},{}]');
+    await page.reload();
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue('');
   });
 
   test('with no birth time says what is missing', async ({ page }) => {
@@ -434,14 +472,14 @@ test.describe('one kundli', () => {
   });
 
   test('carries over to a match, on either side', async ({ page }) => {
-    await mine(page);
     for (const [link, role, other] of [['Match as the groom', 'Groom', 'Bride'], ['Match as the bride', 'Bride', 'Groom']] as const) {
-      await page.goto('/kundli');
+      await mine(page);
       await page.getByRole('link', { name: link }).click();
       await expect(person(page, role).getByLabel('Name', { exact: true })).toHaveValue('Asha');
       await expect(person(page, role).getByLabel('Birth place')).toHaveValue('Jaipur, Rajasthan, India');
       await expect(person(page, other).getByLabel('Name', { exact: true })).toHaveValue('');
       expect(new URL(page.url()).search).toBe('');
+      expect(await kept(page)).toBe('[{},{}]');
     }
     await fill(page, 'Groom', GROOM);
     await submit(page);
@@ -465,7 +503,8 @@ test.describe('one kundli', () => {
     await noSidewaysScroll(other);
     expect(await other.locator('body').innerText()).not.toMatch(/1996|Jaipur|Pisces|Ashadha|Manglik|until/);
     await other.context().close();
-    await page.getByRole('button', { name: 'Delete details' }).click();
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Delete link' }).click();
     await expect.poll(() => rows.size).toBe(0);
   });
 

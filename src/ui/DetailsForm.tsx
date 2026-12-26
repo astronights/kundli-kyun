@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Person } from '../content/sample.ts';
-import { EMPTY, check, fromPlace, latestAdultBirth, today, type Details, type Errors } from '../form/details.ts';
-import { ME } from '../form/storage.ts';
+import { EMPTY, ME, check, fromPlace, latestAdultBirth, today, type Details, type Errors } from '../form/details.ts';
 import { exactPlace } from '../places/search.ts';
 import { usePlaces } from '../places/usePlaces.ts';
 import { PersonFields } from './PersonFields.tsx';
@@ -10,10 +9,10 @@ interface Props {
   title: string; button: string; adults: boolean; initial: readonly Details[] | null;
   /** One panel each. */
   roles: readonly string[];
-  onDone: (form: Details[], people: Person[]) => void; onDelete: (() => void) | null;
+  onDone: (form: Details[], people: Person[]) => void;
 }
 
-export function DetailsForm({ title, button, roles, adults, initial, onDone, onDelete }: Props) {
+export function DetailsForm({ title, button, roles, adults, initial, onDone }: Props) {
   const [form, setForm] = useState<readonly Details[]>(initial ?? roles.map(() => EMPTY));
   const [errors, setErrors] = useState<Errors[]>(roles.map(() => ({})));
   const loaded = usePlaces();
@@ -62,9 +61,8 @@ export function DetailsForm({ title, button, roles, adults, initial, onDone, onD
       <p className="form-status" role="alert">{waiting ? 'Looking up the birth place…' : count > 0 && (count === 1 ? 'One thing needs fixing above.' : `${count} things need fixing above.`)}</p>
       <div className="actions">
         <button className="button gold">{button}</button>
-        {onDelete && <button type="button" className="button plain" onClick={onDelete}>Delete saved details</button>}
       </div>
-      <p className="privacy">Your details are saved in this browser only, so you can come back to them. You can delete them at any time. Place names are from <a href="https://www.geonames.org">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), and the search happens in your browser.</p>
+      <p className="privacy">Your details stay in this page and are not saved anywhere. Closing or reloading it clears them. Place names are from <a href="https://www.geonames.org">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), and the search happens in your browser.</p>
     </form>
   );
 }

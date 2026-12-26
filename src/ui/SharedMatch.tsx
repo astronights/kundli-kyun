@@ -3,7 +3,7 @@ import { DOSHA_SOURCES } from '../content/en.ts';
 import { comparisonText } from '../rules/couple.ts';
 import { KOOTA_IDS, text } from '../rules/texts.ts';
 import type { RulesResponse } from '../rules/types.ts';
-import { openLink, type Opened } from '../share/links.ts';
+import { deleteLink, openLink, ticketFor, type Opened } from '../share/links.ts';
 import { MAX, type SharedCouple } from '../share/shared.ts';
 import { Score } from './Match.tsx';
 import { Loading, Page } from './sections.tsx';
@@ -42,7 +42,33 @@ export function SharedMatch() {
       </Page>
     );
   }
-  return <Page><Loading>{(data) => (opened.shared.kind === 'one' ? <HighlightsPage highlights={opened.shared} data={data} /> : <Compared shared={opened.shared} data={data} />)}</Loading></Page>;
+  return (
+    <Page>
+      <Loading>{(data) => (opened.shared.kind === 'one' ? <HighlightsPage highlights={opened.shared} data={data} /> : <Compared shared={opened.shared} data={data} />)}</Loading>
+      <DeleteLink onDeleted={() => setOpened({ status: 'gone' })} />
+    </Page>
+  );
+}
+
+/** Only for whoever made the link, in the browser they made it in. */
+function DeleteLink({ onDeleted }: { onDeleted: () => void }) {
+  const [ticket] = useState(() => ticketFor(window.location.hash));
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!ticket) return null;
+  const remove = async () => {
+    setBusy(true);
+    setFailed(false);
+    try { await deleteLink(ticket); onDeleted(); } catch (e) { console.error(e); setFailed(true); setBusy(false); }
+  };
+  return (
+    <section className="band pale save" aria-labelledby="yours">
+      <h2 id="yours">You made this link</h2>
+      <p className="lead">Delete it and it stops opening for everyone.</p>
+      <div className="actions"><button type="button" className="button plain" disabled={busy} onClick={remove}>Delete link</button></div>
+      <p className="form-status" role="alert">{failed && 'The link could not be deleted. Check your connection and try again.'}</p>
+    </section>
+  );
 }
 
 function Compared({ shared, data }: { shared: SharedCouple; data: RulesResponse }) {

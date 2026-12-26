@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { NAKSHATRAS, PLANET_NAMES, SIGNS, at, dashaAt } from '../engine/index.ts';
-import { deleteOne, loadOne, saveOne, type One } from '../form/storage.ts';
+import type { Person } from '../content/sample.ts';
+import type { Details } from '../form/details.ts';
+import { leaveDraft } from '../form/draft.ts';
 import { oneFileName, printable } from '../report/names.ts';
 import { day, readPerson, type PersonReading } from '../report/reading.ts';
 import type { RulesResponse } from '../rules/types.ts';
-import { deleteLinks } from '../share/links.ts';
 import { canLink, toHighlights, type Highlights } from '../share/shared.ts';
 import { DetailsForm } from './DetailsForm.tsx';
 import { SaveReport } from './SaveReport.tsx';
@@ -12,33 +13,29 @@ import { Charts, Dashas, Loading, Page, Themes } from './sections.tsx';
 import { ShareLink } from './ShareLink.tsx';
 import { useForm } from './useForm.ts';
 
-const STORE = {
-  load: () => ({ saved: loadOne() }),
-  save: (x: One) => saveOne(x.form),
-  remove: () => { deleteOne(); void deleteLinks(1); },
-};
+interface One { form: Details; person: Person }
 
 export function Mine() {
-  const { saved, editing, go, done, remove } = useForm(STORE);
-  if (saved === null || editing) {
+  const { entered, editing, edit, done } = useForm<One>();
+  if (entered === null || editing) {
     return (
       <Page>
-        <DetailsForm title="My kundli" button="See the kundli" roles={['Birth details']} adults={false} initial={saved && [saved.form]}
-          onDelete={saved ? remove : null} onDone={([form], [person]) => done({ form: form!, person: person! })} />
+        <DetailsForm title="My kundli" button="See the kundli" roles={['Birth details']} adults={false} initial={entered && [entered.form]}
+          onDone={([form], [person]) => done({ form: form!, person: person! })} />
       </Page>
     );
   }
   return (
     <Page>
-      <Loading>{(data) => <Results one={saved} data={data} actions={<>
-        <button type="button" className="button gold" onClick={() => go(true)}>Edit details</button>
-        <button type="button" className="button plain" onClick={remove}>Delete details</button>
+      <Loading>{(data) => <Results one={entered} data={data} actions={<>
+        <button type="button" className="button gold" onClick={edit}>Edit details</button>
+        <a className="button plain" href="/kundli">New kundli</a>
       </>} />}</Loading>
     </Page>
   );
 }
 
-function Results({ one: { person }, data, actions }: { one: One; data: RulesResponse; actions: ReactNode }) {
+function Results({ one: { form, person }, data, actions }: { one: One; data: RulesResponse; actions: ReactNode }) {
   const reading = useMemo(() => readPerson(person, data), [person, data]);
   const highlights = useMemo(() => toHighlights(reading), [reading]);
   const { name, chart, themes, strongest, mangal, now, texts } = reading;
@@ -72,7 +69,7 @@ function Results({ one: { person }, data, actions }: { one: One; data: RulesResp
         <section className="band match-with" aria-labelledby="with">
           <h2 id="with">Match with someone</h2>
           <p className="lead">These details are filled in for you. Two of the eight checks depend on which side they go on.</p>
-          <div className="actions"><a className="button gold" href="/match?as=bride">Match as the bride</a><a className="button gold" href="/match?as=groom">Match as the groom</a></div>
+          <div className="actions"><a className="button gold" href="/match?as=bride" onClick={() => leaveDraft(form)}>Match as the bride</a><a className="button gold" href="/match?as=groom" onClick={() => leaveDraft(form)}>Match as the groom</a></div>
         </section>
       )}
       {canLink(person) && <ShareLink shared={highlights} shows="It shows the name, the Moon sign and up to three themes that stand out. Birth details, charts, dates and reasons are left out." />}
